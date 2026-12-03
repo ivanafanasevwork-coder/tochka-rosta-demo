@@ -4,14 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Демо · Вход — Учебный центр «Точка Роста»</title>
+  <script src="static/theme.js"></script>
   <link rel="stylesheet" href="static/style.css">
   <link rel="stylesheet" href="static/demo.css">
 </head>
 <body class="login-page">
   <form class="login-card" id="loginForm">
-    <img class="login-logo" src="static/logo.png" alt="Учебный центр «Точка Роста»">
-    <h1>Учебная платформа</h1>
-    <p class="sub">Дистанционное обучение · вход в личный кабинет</p>
+    <div class="login-brand"><img class="login-logo" src="static/logo.png" alt="Учебный центр «Точка Роста»"></div>
+    <div class="theme-picker" role="group" aria-label="Тема оформления">
+        <button type="button" data-theme-choice="light" title="Светлая тема"><span aria-hidden="true">☼</span> Светлая</button>
+        <button type="button" data-theme-choice="dark" title="Тёмная тема"><span aria-hidden="true">☾</span> Тёмная</button>
+      </div>
+    <h1>Вход в кабинет</h1>
+    <p class="sub">Учебная платформа для взрослых</p>
 
     <label for="login">Логин</label>
     <input id="login" autocomplete="username" required>
@@ -19,12 +24,13 @@
     <label for="password">Пароль</label>
     <input id="password" type="password" autocomplete="current-password" required>
 
-    <button type="submit">Войти</button>
+    <button type="submit">Войти <span aria-hidden="true">→</span></button>
     <div class="error" id="error"></div>
-    <div class="demo-accounts">
-      <p>Демо-аккаунты, пароль у всех <code>tochka-demo-2026</code>. Нажмите, чтобы подставить:</p>
+    <details class="demo-accounts">
+      <summary>Демо-аккаунты</summary>
+      <p>Общий пароль <code>tochka-demo-2026</code>. Нажмите, чтобы подставить:</p>
       <button type="button" data-login="admin"><b>admin</b> — администратор</button><button type="button" data-login="viktor"><b>viktor</b> — преподаватель</button><button type="button" data-login="oleg"><b>oleg</b> — ученик (преподаватель Дмитрий)</button><button type="button" data-login="ivan"><b>ivan</b> — ученик (преподаватель Виктор)</button><button type="button" data-login="anna"><b>anna</b> — ученица с просроченным платежом</button><button type="button" data-login="owner"><b>owner</b> — владелец</button>
-    </div>
+    </details>
     <script>
       document.querySelectorAll('[data-login]').forEach(b => b.onclick = () => {
         document.getElementById('login').value = b.dataset.login;

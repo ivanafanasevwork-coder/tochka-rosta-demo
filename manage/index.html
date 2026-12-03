@@ -4,13 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Демо · Администрирование — «Точка Роста»</title>
+  <script src="../static/theme.js"></script>
   <link rel="stylesheet" href="../static/style.css">
   <link rel="stylesheet" href="../static/demo.css">
 </head>
 <body>
   <header>
     <div class="logo"><img src="../static/logo.png" alt="Учебный центр «Точка Роста»"><span class="logo-tag">Администратор</span></div>
-    <div class="user"><span id="userName"></span><button class="secondary" id="logout">Выйти</button></div>
+    <div class="user"><div class="theme-picker" role="group" aria-label="Тема оформления">
+        <button type="button" data-theme-choice="light" title="Светлая тема"><span aria-hidden="true">☼</span> Светлая</button>
+        <button type="button" data-theme-choice="dark" title="Тёмная тема"><span aria-hidden="true">☾</span> Тёмная</button>
+      </div><span id="userName"></span><button class="secondary" id="logout">Выйти</button></div>
   </header>
 
   <nav>
