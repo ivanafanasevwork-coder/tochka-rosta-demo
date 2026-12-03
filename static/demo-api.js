@@ -1,0 +1,671 @@
+/* Демо-режим для GitHub Pages: сервера нет, поэтому запросы к /api/ обрабатываются прямо в браузере.
+ * Логика повторяет backend/lms/views.py и access.py (права, статусы, последовательное открытие уроков,
+ * учёт просмотра видео). Данные хранятся в localStorage этого браузера и никуда не отправляются.
+ * Это макет для показа, а не рабочая система: настоящая платформа — Django в папке backend. */
+(function () {
+  const DB_KEY = 'tochka-demo-db-v1', SESSION_KEY = 'tochka-demo-session';
+  const DEMO_PASSWORD = 'tochka-demo-2026';
+  const DEMO_VIDEO = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4';
+  const MAX_FILE = 1.5 * 1024 * 1024; // в демо файлы лежат в localStorage, поэтому лимит маленький
+  const ALLOWED_EXT = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'txt', 'rtf', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'zip', 'rar', '7z', 'mp3', 'mp4', 'mov', 'dwg', 'dxf'];
+
+  // Адрес сайта (папка над static/): на GitHub Pages сайт живёт не в корне домена
+  const BASE = new URL('..', document.currentScript.src).href;
+  window.BASE = BASE;
+
+  const ROLE = { superadmin: 'Суперадминистратор', admin: 'Администратор', teacher: 'Преподаватель', student: 'Ученик', parent: 'Родитель' };
+  const ACCESS = { all: 'Все уроки сразу', sequential: 'Последовательно', schedule: 'По расписанию' };
+  const CSTATUS = { draft: 'Черновик', published: 'Опубликован', archived: 'В архиве' };
+  const ESTATUS = { active: 'Обучается', suspended: 'Доступ приостановлен', finished: 'Завершил' };
+  const SSTATUS = { not_started: 'Не начато', in_progress: 'Выполняется', submitted: 'Отправлено', reviewing: 'На проверке', needs_work: 'Требуется доработка', accepted: 'Принято', rejected: 'Не принято' };
+  const DECISION = { accepted: 'Принято', needs_work: 'Требуется доработка', rejected: 'Не принято' };
+  const CAN_SUBMIT = ['not_started', 'in_progress', 'needs_work'];
+  const DAY = 86400000;
+
+  // ---------- хранилище ----------
+  const now = () => new Date();
+  const iso = d => (d ? new Date(d).toISOString() : null);
+
+  function seed() {
+    const t = Date.now(), until = iso(t + 90 * DAY);
+    const db = { seq: {}, users: [], guardianships: [], groups: [], courses: [], modules: [], lessons: [], assignments: [],
+      enrollments: [], progress: [], submissions: [], versions: [], attachments: [], reviews: [], audit: [] };
+    const add = (table, obj) => { db.seq[table] = (db.seq[table] || 0) + 1; obj.id = db.seq[table]; db[table].push(obj); return obj; };
+    const mk = (username, role, first_name, last_name, middle_name = '') => add('users', { username, role, first_name, last_name, middle_name,
+      email: '', phone: '', is_active: true, password: DEMO_PASSWORD, last_login: null });
+    mk('owner', 'superadmin', 'Ольга', 'Смирнова');
+    const admin = mk('admin', 'admin', 'Марина', 'Козлова');
+    const viktor = mk('viktor', 'teacher', 'Виктор', 'Соколов', 'Николаевич');
+    const dmitry = mk('dmitry', 'teacher', 'Дмитрий', 'Орлов', 'Игоревич');
+    const ivan = mk('ivan', 'student', 'Иван', 'Петров');
+    const anna = mk('anna', 'student', 'Анна', 'Петрова');
+    const oleg = mk('oleg', 'student', 'Олег', 'Морозов');
+    const parent = mk('petrova', 'parent', 'Елена', 'Петрова');
+    add('guardianships', { parent: parent.id, child: anna.id, consent_at: iso(t), consent_document: 'demo' });
+    const group = add('groups', { name: 'СВ-1', teacher: viktor.id, archived: false });
+    const course = add('courses', { direction: 'Сварочное производство', title: 'Сварщик ручной дуговой сварки',
+      description: 'Программа профессионального обучения: охрана труда, электротехника, РДС, контроль швов.',
+      access_mode: 'sequential', status: 'published', version: 1, published_at: iso(t), created_at: iso(t - 2000) });
+    const m1 = add('modules', { course: course.id, title: 'Безопасность и основы', order: 1 });
+    const m2 = add('modules', { course: course.id, title: 'Ручная дуговая сварка', order: 2 });
+    const L = (module, order, title, body, video_url = '') => add('lessons', { module, order, title, body, video_url, video_duration: 0, opens_at: null, is_archived: false });
+    const l1 = L(m1.id, 1, 'Охрана труда при сварочных работах', 'Опасные факторы при сварке: излучение дуги, брызги металла, сварочный аэрозоль, поражение током.\n\nПосмотрите видео до конца и выполните задание ниже.', DEMO_VIDEO);
+    L(m1.id, 2, 'Основы электротехники для сварщика', 'Сила тока, напряжение, полярность. Источники питания дуги: трансформатор, выпрямитель, инвертор.');
+    const l3 = L(m2.id, 1, 'Виды сварных швов', 'Швы по положению в пространстве: нижний, вертикальный, горизонтальный, потолочный.');
+    const l4 = L(m2.id, 2, 'Выбор электродов', 'Марки электродов, диаметр и сила тока, прокалка перед работой.');
+    const A = (lesson, title, description, due_days) => add('assignments', { lesson, title, description, max_score: 5, due_days, is_archived: false });
+    A(l1.id, 'Средства индивидуальной защиты', 'Перечислите СИЗ сварщика и объясните, от чего защищает каждое. Можно приложить фото своей экипировки.', 7);
+    A(l3.id, 'Положения швов', 'Опишите четыре положения шва и объясните, почему потолочный сложнее.', 21);
+    A(l4.id, 'Подбор электрода', 'Подберите марку и диаметр электрода для стали 3 мм. Обоснуйте.', 28);
+    add('courses', { direction: 'Сварочное производство', title: 'Полуавтоматическая сварка MIG/MAG', description: 'Черновик курса',
+      access_mode: 'all', status: 'draft', version: 0, published_at: null, created_at: iso(t - 1000) });
+    for (const st of [ivan, anna]) add('enrollments', { student: st.id, course: course.id, group: group.id, teacher: null, status: 'active', access_from: iso(t), access_until: until, course_version: 1, created_at: iso(t) });
+    // Олег учится у другого преподавателя: Виктор не должен видеть его работы
+    add('enrollments', { student: oleg.id, course: course.id, group: null, teacher: dmitry.id, status: 'active', access_from: iso(t), access_until: until, course_version: 1, created_at: iso(t + 1) });
+    void admin;
+    return db;
+  }
+
+  let db;
+  try { db = JSON.parse(localStorage.getItem(DB_KEY)); } catch (e) { db = null; }
+  if (!db || !db.users) { db = seed(); save(); }
+  function save() {
+    try { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+    catch (e) { throw httpError(400, { detail: 'В демо закончилось место в браузере. Нажмите «Сбросить демо» вверху страницы.' }); }
+  }
+  function insert(table, obj) { db.seq[table] = (db.seq[table] || 0) + 1; obj.id = db.seq[table]; db[table].push(obj); return obj; }
+  const get = (table, id) => db[table].find(x => x.id === Number(id)) || null;
+  const where = (table, fn) => db[table].filter(fn);
+
+  window.tochkaDemoReset = () => { localStorage.removeItem(DB_KEY); localStorage.removeItem(SESSION_KEY); location.href = BASE; };
+
+  // ---------- ошибки как у сервера ----------
+  function httpError(status, data) { const e = new Error('http'); e.status = status; e.data = data; return e; }
+  const notFound = () => httpError(404, { detail: 'Страница не найдена.' });
+  const denied = msg => httpError(403, { detail: msg || 'Недостаточно прав' });
+  const invalid = data => httpError(400, data);
+
+  // ---------- модель ----------
+  const fullName = u => [u.last_name, u.first_name, u.middle_name].filter(Boolean).join(' ') || u.username;
+  const shortName = u => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username;
+  const isManager = u => u.role === 'admin' || u.role === 'superadmin';
+  const person = id => { const u = get('users', id); return u ? { id: u.id, name: fullName(u) } : null; };
+  const userJson = u => ({ id: u.id, username: u.username, full_name: fullName(u), short_name: shortName(u), first_name: u.first_name,
+    last_name: u.last_name, role: u.role, role_label: ROLE[u.role], is_active: u.is_active, email: u.email, phone: u.phone, last_login: u.last_login });
+  const effectiveTeacher = e => e.teacher || (e.group ? (get('groups', e.group) || {}).teacher || null : null);
+  const isOpen = e => { const n = now(); return e.status === 'active' && new Date(e.access_from) <= n && (!e.access_until || n < new Date(e.access_until)); };
+  const lessonCourse = l => get('modules', l.module).course;
+
+  function audit(me, action, type, id, details = {}) {
+    db.audit.unshift({ at: iso(now()), actor: me ? me.id : null, action, object: type ? `${type} #${id}` : '', details });
+    db.audit = db.audit.slice(0, 200);
+  }
+
+  // ---------- права (access.py) ----------
+  const teacherEnrollments = t => where('enrollments', e => e.teacher === t.id || (!e.teacher && e.group && (get('groups', e.group) || {}).teacher === t.id));
+  function visibleEnrollments(u) {
+    if (isManager(u)) return db.enrollments.slice();
+    if (u.role === 'teacher') return teacherEnrollments(u);
+    if (u.role === 'parent') { const kids = where('guardianships', g => g.parent === u.id).map(g => g.child); return where('enrollments', e => kids.includes(e.student)); }
+    return where('enrollments', e => e.student === u.id);
+  }
+  const visibleSubmissions = u => { const ids = visibleEnrollments(u).map(e => e.id); return where('submissions', s => ids.includes(s.enrollment)); };
+  function getSubmission(u, id) { const s = visibleSubmissions(u).find(x => x.id === Number(id)); if (!s) throw notFound(); return s; }
+  function canReview(u, sub) {
+    if (isManager(u)) return true;
+    return u.role === 'teacher' && effectiveTeacher(get('enrollments', sub.enrollment)) === u.id;
+  }
+  function courseLessons(course) {
+    const mods = where('modules', m => m.course === course.id).sort((a, b) => a.order - b.order || a.id - b.id);
+    return mods.flatMap(m => where('lessons', l => l.module === m.id && !l.is_archived).sort((a, b) => a.order - b.order || a.id - b.id));
+  }
+  function lessonCompleted(studentId, lesson) {
+    const asg = where('assignments', a => a.lesson === lesson.id && !a.is_archived);
+    if (asg.length) return asg.every(a => db.submissions.some(s => s.assignment === a.id && s.student === studentId && s.status === 'accepted'));
+    return db.progress.some(p => p.student === studentId && p.lesson === lesson.id && p.completed_at);
+  }
+  function lessonStates(studentId, course) {
+    let prevDone = true; const n = now();
+    return courseLessons(course).map(lesson => {
+      const done = lessonCompleted(studentId, lesson);
+      const open = course.access_mode === 'sequential' ? prevDone
+        : course.access_mode === 'schedule' ? (!lesson.opens_at || new Date(lesson.opens_at) <= n) : true;
+      prevDone = done;
+      return { lesson, open, done };
+    });
+  }
+  function studentEnrollment(u, course) {
+    const e = db.enrollments.find(x => x.student === u.id && x.course === course.id);
+    return e && isOpen(e) && course.status === 'published' ? e : null;
+  }
+  function lessonAccess(u, lessonId) {
+    const lesson = get('lessons', lessonId);
+    if (!lesson || lesson.is_archived) throw notFound();
+    const course = get('courses', lessonCourse(lesson));
+    if (isManager(u)) return [lesson, null];
+    if (u.role === 'teacher') { if (teacherEnrollments(u).some(e => e.course === course.id)) return [lesson, null]; throw notFound(); }
+    if (u.role === 'student') {
+      const enr = studentEnrollment(u, course);
+      if (enr) {
+        const st = lessonStates(u.id, course).find(s => s.lesson.id === lesson.id);
+        if (st && st.open) return [lesson, enr];
+        if (st) throw denied('Урок ещё закрыт: он откроется после предыдущих уроков или по расписанию.');
+      }
+    }
+    throw notFound();
+  }
+
+  // ---------- JSON как у сервера ----------
+  const blobUrls = {};
+  function attachmentJson(a) {
+    if (!blobUrls[a.id]) {
+      const [head, b64] = a.data.split(',');
+      const bin = atob(b64), arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      blobUrls[a.id] = URL.createObjectURL(new Blob([arr], { type: head.slice(5).split(';')[0] || 'application/octet-stream' }));
+    }
+    return { id: a.id, name: a.name, size: a.size, url: blobUrls[a.id] };
+  }
+  function submissionJson(s, withHistory = false) {
+    const a = get('assignments', s.assignment), l = get('lessons', a.lesson), c = get('courses', lessonCourse(l));
+    const data = { id: s.id, status: s.status, status_label: SSTATUS[s.status], score: s.score, max_score: a.max_score,
+      assignment: { id: a.id, title: a.title, description: a.description }, lesson: { id: l.id, title: l.title },
+      course: { id: c.id, title: c.title }, student: person(s.student), teacher: person(effectiveTeacher(get('enrollments', s.enrollment))),
+      updated_at: s.updated_at, draft_text: s.draft_text };
+    if (withHistory) data.versions = where('versions', v => v.submission === s.id).sort((x, y) => x.number - y.number).map(v => ({
+      number: v.number, text: v.text, created_at: v.created_at,
+      attachments: where('attachments', x => x.version === v.id).map(attachmentJson),
+      reviews: where('reviews', r => r.version === v.id).map(r => ({ decision: r.decision, decision_label: DECISION[r.decision], score: r.score,
+        comment: r.comment, reviewer: person(r.reviewer), created_at: r.created_at })),
+    }));
+    return data;
+  }
+  function courseTree(c, studentId) {
+    const states = studentId ? Object.fromEntries(lessonStates(studentId, c).map(s => [s.lesson.id, s])) : {};
+    const modules = where('modules', m => m.course === c.id).sort((a, b) => a.order - b.order).map(m => ({
+      id: m.id, title: m.title, order: m.order,
+      lessons: where('lessons', l => l.module === m.id && !l.is_archived).sort((a, b) => a.order - b.order).map(l => {
+        const item = { id: l.id, title: l.title, order: l.order, has_video: !!l.video_url, opens_at: l.opens_at,
+          assignments: where('assignments', a => a.lesson === l.id && !a.is_archived).map(a => ({ id: a.id, title: a.title })) };
+        if (studentId) { const st = states[l.id]; item.open = !!(st && st.open); item.done = !!(st && st.done); }
+        return item;
+      }),
+    }));
+    return { id: c.id, title: c.title, direction: c.direction, description: c.description, access_mode: c.access_mode,
+      access_mode_label: ACCESS[c.access_mode], status: c.status, status_label: CSTATUS[c.status], version: c.version,
+      published_at: c.published_at, modules };
+  }
+  function studentProgress(studentId, c) {
+    const st = lessonStates(studentId, c), done = st.filter(s => s.done).length;
+    return { lessons_total: st.length, lessons_done: done, percent: st.length ? Math.round(done * 100 / st.length) : 0 };
+  }
+  function enrollmentJson(e) {
+    let days_left = null;
+    if (e.access_until) days_left = Math.max(0, Math.ceil((new Date(e.access_until) - now()) / DAY));
+    const g = e.group ? get('groups', e.group) : null;
+    return { id: e.id, student: person(e.student), course: { id: e.course, title: get('courses', e.course).title },
+      group: g ? { id: g.id, name: g.name } : null, teacher: person(effectiveTeacher(e)), status: e.status, status_label: ESTATUS[e.status],
+      access_from: e.access_from, access_until: e.access_until, days_left, course_version: e.course_version };
+  }
+  function studentOverview(student) {
+    const courses = [];
+    for (const e of where('enrollments', x => x.student === student.id)) {
+      const c = get('courses', e.course);
+      if (c.status !== 'published') continue;
+      const item = enrollmentJson(e);
+      item.is_open = isOpen(e);
+      item.progress = studentProgress(student.id, c);
+      const nxt = lessonStates(student.id, c).find(s => s.open && !s.done);
+      item.continue_lesson = nxt ? { id: nxt.lesson.id, title: nxt.lesson.title } : null;
+      courses.push(item);
+    }
+    const subs = where('submissions', s => s.student === student.id).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+    const byAsg = Object.fromEntries(subs.map(s => [s.assignment, s]));
+    const upcoming = [];
+    for (const e of where('enrollments', x => x.student === student.id && get('courses', x.course).status === 'published')) {
+      const c = get('courses', e.course);
+      for (const l of courseLessons(c)) for (const a of where('assignments', x => x.lesson === l.id && !x.is_archived)) {
+        const s = byAsg[a.id];
+        if (s && ['accepted', 'rejected', 'submitted', 'reviewing'].includes(s.status)) continue;
+        const due = a.due_days ? iso(new Date(e.access_from).getTime() + a.due_days * DAY) : null;
+        upcoming.push({ assignment: { id: a.id, title: a.title }, lesson: { id: l.id, title: l.title }, course: c.title, due,
+          overdue: !!(due && new Date(due) < now()), status: s ? s.status : 'not_started', status_label: s ? SSTATUS[s.status] : 'Не начато' });
+      }
+    }
+    upcoming.sort((x, y) => (x.due === null) - (y.due === null) || (x.due || '').localeCompare(y.due || ''));
+    const subIds = subs.map(s => s.id);
+    const comments = db.reviews.filter(r => subIds.includes(get('versions', r.version).submission))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5).map(r => {
+        const sub = get('submissions', get('versions', r.version).submission);
+        return { assignment: get('assignments', sub.assignment).title, decision_label: DECISION[r.decision], score: r.score, comment: r.comment,
+          reviewer: person(r.reviewer), created_at: r.created_at, submission_id: sub.id };
+      });
+    return { student: person(student.id), courses, upcoming: upcoming.slice(0, 10), comments, submissions: subs.map(s => submissionJson(s)) };
+  }
+
+  // ---------- проверки ввода ----------
+  function field(d, name, required = true) {
+    let v = d[name]; if (typeof v === 'string') v = v.trim();
+    if (required && (v === '' || v === undefined || v === null)) throw invalid({ [name]: 'Обязательное поле' });
+    return v === undefined || v === null ? '' : v;
+  }
+  function checkPassword(p) {
+    const errs = [];
+    if (String(p).length < 8) errs.push('Введённый пароль слишком короткий. Он должен содержать как минимум 8 символов.');
+    if (/^\d+$/.test(p)) errs.push('Введённый пароль состоит только из цифр.');
+    if (errs.length) throw invalid({ password: errs });
+  }
+  const requireRoles = (u, ...roles) => { if (!roles.includes(u.role)) throw denied(); };
+  const requireManager = u => requireRoles(u, 'admin', 'superadmin');
+
+  async function readFiles(form) {
+    const files = form.getAll('files').filter(f => f && f.name);
+    if (files.length > 10) throw invalid({ files: 'Не больше 10 файлов' });
+    for (const f of files) {
+      const ext = f.name.includes('.') ? f.name.split('.').pop().toLowerCase() : '';
+      if (!ALLOWED_EXT.includes(ext)) throw invalid({ files: `Тип файла «${f.name}» не поддерживается` });
+      if (f.size > MAX_FILE) throw invalid({ files: `В демо-версии файл «${f.name}» должен быть меньше 1,5 МБ (на сервере — до 200 МБ)` });
+    }
+    return Promise.all(files.map(f => new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res({ name: f.name.slice(0, 255), size: f.size, data: r.result });
+      r.onerror = () => rej(invalid({ files: 'Не удалось прочитать файл' }));
+      r.readAsDataURL(f);
+    })));
+  }
+
+  // ---------- маршруты ----------
+  const routes = [];
+  const route = (method, pattern, fn) => routes.push({ method, re: new RegExp('^' + pattern.replace(/:\w+/g, '(\\d+)') + '$'), fn });
+
+  route('GET', 'auth/csrf', () => ({ ok: true }));
+  route('POST', 'auth/login', (me, d) => {
+    const u = db.users.find(x => x.username === String(d.username || '').trim().toLowerCase());
+    if (!u || u.password !== d.password || !u.is_active) throw invalid({ detail: 'Неверный логин или пароль' });
+    u.last_login = iso(now());
+    localStorage.setItem(SESSION_KEY, String(u.id));
+    return userJson(u);
+  });
+  route('POST', 'auth/logout', () => { localStorage.removeItem(SESSION_KEY); return { ok: true }; });
+  route('GET', 'auth/me', me => userJson(me));
+
+  route('GET', 'admin/users', (me, d, q) => {
+    requireManager(me);
+    const order = ['superadmin', 'admin', 'teacher', 'student', 'parent'];
+    return db.users.filter(u => !q.get('role') || u.role === q.get('role'))
+      .sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role) || a.last_name.localeCompare(b.last_name, 'ru') || a.username.localeCompare(b.username)).map(userJson);
+  });
+  route('POST', 'admin/users', (me, d) => {
+    requireManager(me);
+    const role = field(d, 'role');
+    if (!ROLE[role]) throw invalid({ role: 'Неизвестная роль' });
+    if ((role === 'superadmin' || role === 'admin') && me.role !== 'superadmin') throw denied('Администраторов создаёт только суперадминистратор');
+    const username = field(d, 'username').toLowerCase(), password = field(d, 'password');
+    const first_name = field(d, 'first_name');
+    checkPassword(password);
+    if (db.users.some(u => u.username === username)) throw invalid({ username: 'Такой логин уже есть' });
+    const u = insert('users', { username, role, first_name, last_name: field(d, 'last_name', false), middle_name: '', email: field(d, 'email', false),
+      phone: field(d, 'phone', false), is_active: true, password, last_login: null });
+    audit(me, 'user.create', 'User', u.id, { role });
+    return [201, userJson(u)];
+  });
+  route('PATCH', 'admin/users/:id', (me, d, q, id) => {
+    requireManager(me);
+    const u = get('users', id); if (!u) throw notFound();
+    if ((u.role === 'superadmin' || u.role === 'admin') && me.role !== 'superadmin') throw denied('Менять администраторов может только суперадминистратор');
+    const changes = {};
+    if ('is_active' in d) { u.is_active = !!d.is_active; changes.is_active = u.is_active; if (!u.is_active) revoke(u); }
+    if (d.password) { checkPassword(d.password); u.password = d.password; changes.password = 'changed'; revoke(u); }
+    for (const f of ['first_name', 'last_name', 'email', 'phone']) if (f in d) { u[f] = String(d[f]).trim(); changes[f] = u[f]; }
+    audit(me, 'user.update', 'User', u.id, changes);
+    return userJson(u);
+  });
+  // В демо у браузера одна «сессия»: завершить можно только её
+  function revoke(u) { if (localStorage.getItem(SESSION_KEY) === String(u.id)) { localStorage.removeItem(SESSION_KEY); return 1; } return 0; }
+  route('POST', 'admin/users/:id/revoke-sessions', (me, d, q, id) => {
+    requireManager(me);
+    const u = get('users', id); if (!u) throw notFound();
+    const n = revoke(u); audit(me, 'user.revoke_sessions', 'User', u.id, { sessions: n });
+    return { revoked: n };
+  });
+  route('GET', 'admin/groups', me => {
+    requireManager(me);
+    return db.groups.slice().sort((a, b) => a.archived - b.archived || a.name.localeCompare(b.name, 'ru')).map(g => ({ id: g.id, name: g.name,
+      teacher: person(g.teacher), archived: g.archived, students: where('enrollments', e => e.group === g.id).length }));
+  });
+  route('POST', 'admin/groups', (me, d) => {
+    requireManager(me);
+    let teacher = null;
+    if (d.teacher) { const t = get('users', d.teacher); if (!t || t.role !== 'teacher') throw notFound(); teacher = t.id; }
+    const name = field(d, 'name');
+    if (db.groups.some(g => g.name === name)) throw invalid({ name: 'Группа с таким названием уже есть' });
+    const g = insert('groups', { name, teacher, archived: false });
+    audit(me, 'group.create', 'StudyGroup', g.id);
+    return [201, { id: g.id, name: g.name }];
+  });
+  route('POST', 'admin/guardianships', (me, d) => {
+    requireManager(me);
+    const p = get('users', d.parent), c = get('users', d.child);
+    if (!p || p.role !== 'parent' || !c || c.role !== 'student') throw notFound();
+    let g = db.guardianships.find(x => x.parent === p.id && x.child === c.id);
+    if (!g) g = insert('guardianships', { parent: p.id, child: c.id, consent_at: null, consent_document: '' });
+    if (d.consent && !g.consent_at) { g.consent_at = iso(now()); g.consent_document = String(d.consent_document || 'v1').slice(0, 100); }
+    audit(me, 'guardianship.link', 'Guardianship', g.id, { parent: p.id, child: c.id, consent: !!d.consent });
+    return [201, { id: g.id, consent_at: g.consent_at }];
+  });
+  route('GET', 'admin/audit', me => { requireManager(me); return db.audit.map(a => ({ at: a.at, actor: person(a.actor), action: a.action, object: a.object, details: a.details })); });
+
+  route('GET', 'admin/courses', me => {
+    requireManager(me);
+    return db.courses.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).map(c => ({ id: c.id, title: c.title, direction: c.direction,
+      status: c.status, status_label: CSTATUS[c.status], version: c.version, access_mode_label: ACCESS[c.access_mode],
+      lessons: courseLessons(c).length, students: where('enrollments', e => e.course === c.id).length }));
+  });
+  route('POST', 'admin/courses', (me, d) => {
+    requireManager(me);
+    const mode = d.access_mode || 'all';
+    if (!ACCESS[mode]) throw invalid({ access_mode: 'Неизвестный режим' });
+    const c = insert('courses', { title: field(d, 'title'), direction: field(d, 'direction', false), description: field(d, 'description', false),
+      access_mode: mode, status: 'draft', version: 0, published_at: null, created_at: iso(now()) });
+    audit(me, 'course.create', 'Course', c.id);
+    return [201, courseTree(c)];
+  });
+  route('GET', 'admin/courses/:id', (me, d, q, id) => { requireManager(me); const c = get('courses', id); if (!c) throw notFound(); return courseTree(c); });
+  route('PATCH', 'admin/courses/:id', (me, d, q, id) => {
+    requireManager(me);
+    const c = get('courses', id); if (!c) throw notFound();
+    for (const f of ['title', 'direction', 'description']) if (f in d) c[f] = String(d[f]).trim();
+    if ('access_mode' in d) { if (!ACCESS[d.access_mode]) throw invalid({ access_mode: 'Неизвестный режим' }); c.access_mode = d.access_mode; }
+    audit(me, 'course.update', 'Course', c.id);
+    return courseTree(c);
+  });
+  route('POST', 'admin/courses/:id/publish', (me, d, q, id) => {
+    requireManager(me);
+    const c = get('courses', id); if (!c) throw notFound();
+    if (!courseLessons(c).length) throw invalid({ detail: 'Нельзя опубликовать курс без уроков' });
+    c.status = 'published'; c.version += 1; c.published_at = iso(now());
+    audit(me, 'course.publish', 'Course', c.id, { version: c.version });
+    return courseTree(c);
+  });
+  route('POST', 'admin/courses/:id/modules', (me, d, q, id) => {
+    requireManager(me);
+    const c = get('courses', id); if (!c) throw notFound();
+    const order = Math.max(0, ...where('modules', m => m.course === c.id).map(m => m.order)) + 1;
+    const m = insert('modules', { course: c.id, title: field(d, 'title'), order });
+    audit(me, 'module.create', 'Module', m.id, { course: c.id });
+    return [201, { id: m.id, title: m.title, order: m.order }];
+  });
+  function lessonFields(l, d) {
+    for (const f of ['title', 'body', 'video_url']) if (f in d) l[f] = String(d[f]).trim();
+    if (l.video_url && !/^https?:\/\//i.test(l.video_url)) throw invalid({ video_url: 'Введите правильный URL.' });
+    if ('video_duration' in d) l.video_duration = parseInt(d.video_duration || 0, 10) || 0;
+    if ('opens_at' in d) l.opens_at = d.opens_at ? iso(d.opens_at) : null;
+    if ('order' in d) l.order = parseInt(d.order, 10);
+  }
+  route('POST', 'admin/modules/:id/lessons', (me, d, q, id) => {
+    requireManager(me);
+    const m = get('modules', id); if (!m) throw notFound();
+    field(d, 'title');
+    const l = { module: m.id, order: Math.max(0, ...where('lessons', x => x.module === m.id).map(x => x.order)) + 1, title: '', body: '', video_url: '', video_duration: 0, opens_at: null, is_archived: false };
+    lessonFields(l, d);
+    insert('lessons', l);
+    audit(me, 'lesson.create', 'Lesson', l.id, { course: m.course });
+    return [201, { id: l.id, title: l.title }];
+  });
+  route('PATCH', 'admin/lessons/:id', (me, d, q, id) => {
+    requireManager(me);
+    const l = get('lessons', id); if (!l) throw notFound();
+    lessonFields(l, d); audit(me, 'lesson.update', 'Lesson', l.id);
+    return { id: l.id, title: l.title };
+  });
+  route('DELETE', 'admin/lessons/:id', (me, d, q, id) => {
+    requireManager(me);
+    const l = get('lessons', id); if (!l) throw notFound();
+    // Урок с результатами учеников не удаляем, а убираем в архив
+    const asg = where('assignments', a => a.lesson === l.id).map(a => a.id);
+    const has = db.progress.some(p => p.lesson === l.id) || db.submissions.some(s => asg.includes(s.assignment));
+    if (has) l.is_archived = true;
+    else { db.lessons = db.lessons.filter(x => x !== l); db.assignments = db.assignments.filter(a => a.lesson !== l.id); }
+    audit(me, has ? 'lesson.archive' : 'lesson.delete', 'Lesson', l.id);
+    return { archived: has };
+  });
+  route('POST', 'admin/lessons/:id/assignments', (me, d, q, id) => {
+    requireManager(me);
+    const l = get('lessons', id); if (!l) throw notFound();
+    const a = insert('assignments', { lesson: l.id, title: field(d, 'title'), description: field(d, 'description', false),
+      max_score: parseInt(d.max_score, 10) || 5, due_days: d.due_days ? parseInt(d.due_days, 10) : null, is_archived: false });
+    audit(me, 'assignment.create', 'Assignment', a.id, { lesson: l.id });
+    return [201, { id: a.id, title: a.title }];
+  });
+
+  route('GET', 'admin/enrollments', me => { requireManager(me); return db.enrollments.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).map(enrollmentJson); });
+  route('POST', 'admin/enrollments', (me, d) => {
+    requireManager(me);
+    const st = get('users', d.student), c = get('courses', d.course);
+    if (!st || st.role !== 'student' || !c) throw notFound();
+    let teacher = null, group = null;
+    if (d.teacher) { const t = get('users', d.teacher); if (!t || t.role !== 'teacher') throw notFound(); teacher = t.id; }
+    if (d.group) { const g = get('groups', d.group); if (!g) throw notFound(); group = g.id; }
+    if (db.enrollments.some(e => e.student === st.id && e.course === c.id)) throw invalid({ detail: 'Ученик уже зачислен на этот курс' });
+    const days = parseInt(d.days || 0, 10) || 0, t = now();
+    const e = insert('enrollments', { student: st.id, course: c.id, teacher, group, status: 'active', access_from: iso(t),
+      access_until: days ? iso(t.getTime() + days * DAY) : null, course_version: c.version, created_at: iso(t) });
+    audit(me, 'enrollment.create', 'Enrollment', e.id, { student: st.id, course: c.id });
+    return [201, enrollmentJson(e)];
+  });
+  route('PATCH', 'admin/enrollments/:id', (me, d, q, id) => {
+    requireManager(me);
+    const e = get('enrollments', id); if (!e) throw notFound();
+    const changes = {};
+    if (d.extend_days) { const base = Math.max(e.access_until ? new Date(e.access_until).getTime() : 0, Date.now()); e.access_until = iso(base + parseInt(d.extend_days, 10) * DAY); changes.access_until = e.access_until; }
+    if (d.status) { if (!ESTATUS[d.status]) throw invalid({ status: 'Неизвестный статус' }); e.status = d.status; changes.status = e.status; }
+    if ('teacher' in d) { if (d.teacher) { const t = get('users', d.teacher); if (!t || t.role !== 'teacher') throw notFound(); e.teacher = t.id; } else e.teacher = null; changes.teacher = e.teacher; }
+    audit(me, 'enrollment.update', 'Enrollment', e.id, changes);
+    return enrollmentJson(e);
+  });
+
+  route('GET', 'student/dashboard', me => { requireRoles(me, 'student'); return studentOverview(me); });
+  route('GET', 'student/courses/:id', (me, d, q, id) => {
+    requireRoles(me, 'student');
+    const c = get('courses', id); if (!c || !studentEnrollment(me, c)) throw notFound();
+    const data = courseTree(c, me.id); data.progress = studentProgress(me.id, c); return data;
+  });
+  route('GET', 'lessons/:id', (me, d, q, id) => {
+    const [l, enr] = lessonAccess(me, id);
+    const c = get('courses', lessonCourse(l));
+    const data = { id: l.id, title: l.title, body: l.body, video_url: l.video_url, video_duration: l.video_duration,
+      course: { id: c.id, title: c.title }, module: get('modules', l.module).title, assignments: [] };
+    if (enr) {
+      let p = db.progress.find(x => x.student === me.id && x.lesson === l.id);
+      if (!p) p = insert('progress', { student: me.id, lesson: l.id, position: 0, watched_seconds: 0, watched_ranges: [], completed_at: null });
+      data.progress = { position: p.position, watched_seconds: p.watched_seconds, watched_ranges: p.watched_ranges, completed: !!p.completed_at };
+    }
+    for (const a of where('assignments', x => x.lesson === l.id && !x.is_archived)) {
+      const item = { id: a.id, title: a.title, description: a.description, max_score: a.max_score };
+      if (enr) {
+        const s = db.submissions.find(x => x.student === me.id && x.assignment === a.id);
+        item.submission = s ? submissionJson(s, true) : null;
+        item.can_submit = !s || CAN_SUBMIT.includes(s.status);
+      }
+      data.assignments.push(item);
+    }
+    return data;
+  });
+  route('POST', 'lessons/:id/progress', (me, d, q, id) => {
+    requireRoles(me, 'student');
+    const [l] = lessonAccess(me, id);
+    const duration = parseFloat(d.duration) || l.video_duration || 0;
+    let p = db.progress.find(x => x.student === me.id && x.lesson === l.id);
+    if (!p) p = insert('progress', { student: me.id, lesson: l.id, position: 0, watched_seconds: 0, watched_ranges: [], completed_at: null });
+    if ('position' in d) { const pos = Math.max(0, parseFloat(d.position) || 0); p.position = duration ? Math.min(pos, duration) : pos; }
+    // Объединяем новые отрезки с уже просмотренными; один отрезок не длиннее 65 с
+    const clean = [];
+    for (const seg of d.segments || []) {
+      let a = parseFloat(seg[0]), b = parseFloat(seg[1]);
+      if (isNaN(a) || isNaN(b)) continue;
+      if (duration) { a = Math.max(0, Math.min(a, duration)); b = Math.max(0, Math.min(b, duration)); }
+      if (a >= 0 && a < b && b - a <= 65) clean.push([a, b]);
+    }
+    const merged = [];
+    for (const [a, b] of p.watched_ranges.concat(clean).sort((x, y) => x[0] - y[0] || x[1] - y[1])) {
+      if (merged.length && a <= merged[merged.length - 1][1] + 1) merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], b);
+      else merged.push([a, b]);
+    }
+    p.watched_ranges = merged.map(([a, b]) => [Math.round(a * 10) / 10, Math.round(b * 10) / 10]);
+    p.watched_seconds = Math.round(merged.reduce((s, [a, b]) => s + b - a, 0) * 10) / 10;
+    if (duration && !p.completed_at && p.watched_seconds >= 0.9 * duration) p.completed_at = iso(now());
+    if (!l.video_duration && duration) l.video_duration = Math.floor(duration);
+    return { position: p.position, watched_seconds: p.watched_seconds, completed: !!p.completed_at };
+  });
+  route('POST', 'lessons/:id/complete', (me, d, q, id) => {
+    requireRoles(me, 'student');
+    const [l] = lessonAccess(me, id);
+    if (l.video_url) throw invalid({ detail: 'Урок с видео засчитывается после просмотра' });
+    let p = db.progress.find(x => x.student === me.id && x.lesson === l.id);
+    if (!p) p = insert('progress', { student: me.id, lesson: l.id, position: 0, watched_seconds: 0, watched_ranges: [], completed_at: null });
+    if (!p.completed_at) p.completed_at = iso(now());
+    return { completed: true };
+  });
+  function assignmentForStudent(me, id) {
+    requireRoles(me, 'student');
+    const a = get('assignments', id); if (!a || a.is_archived) throw notFound();
+    const [, enr] = lessonAccess(me, a.lesson);
+    return [a, enr];
+  }
+  function getOrCreateSub(me, a, enr) {
+    let s = db.submissions.find(x => x.student === me.id && x.assignment === a.id);
+    if (!s) s = insert('submissions', { assignment: a.id, student: me.id, enrollment: enr.id, status: 'not_started', draft_text: '', score: null, updated_at: iso(now()) });
+    return s;
+  }
+  route('POST', 'assignments/:id/draft', (me, d, q, id) => {
+    const [a, enr] = assignmentForStudent(me, id);
+    const s = getOrCreateSub(me, a, enr);
+    if (!CAN_SUBMIT.includes(s.status)) throw invalid({ detail: 'Работа уже отправлена' });
+    s.draft_text = String(d.text || '');
+    if (s.status === 'not_started') s.status = 'in_progress';
+    s.updated_at = iso(now());
+    return submissionJson(s);
+  });
+  route('POST', 'assignments/:id/submit', async (me, d, q, id, form) => {
+    const [a, enr] = assignmentForStudent(me, id);
+    const text = String((form ? form.get('text') : d.text) || '').trim();
+    const files = form ? await readFiles(form) : [];
+    if (!text && !files.length) throw invalid({ detail: 'Добавьте текст ответа или файл' });
+    const s = getOrCreateSub(me, a, enr);
+    if (!CAN_SUBMIT.includes(s.status)) throw invalid({ detail: 'Работа уже на проверке или проверена' });
+    const number = Math.max(0, ...where('versions', v => v.submission === s.id).map(v => v.number)) + 1;
+    const v = insert('versions', { submission: s.id, number, text, created_at: iso(now()) });
+    for (const f of files) insert('attachments', { version: v.id, ...f });
+    s.status = 'submitted'; s.draft_text = ''; s.updated_at = iso(now());
+    return [201, submissionJson(s, true)];
+  });
+
+  route('GET', 'submissions/:id', (me, d, q, id) => { const s = getSubmission(me, id); const data = submissionJson(s, true); data.can_review = canReview(me, s); return data; });
+  route('POST', 'submissions/:id/take', (me, d, q, id) => {
+    const s = getSubmission(me, id);
+    if (!canReview(me, s)) throw denied('Проверять может только преподаватель ученика');
+    if (s.status === 'submitted') { s.status = 'reviewing'; s.updated_at = iso(now()); }
+    return submissionJson(s);
+  });
+  route('POST', 'submissions/:id/review', (me, d, q, id) => {
+    const s = getSubmission(me, id);
+    if (!canReview(me, s)) throw denied('Проверять может только преподаватель ученика');
+    const decision = d.decision;
+    if (!DECISION[decision]) throw invalid({ decision: 'Выберите решение' });
+    const max = get('assignments', s.assignment).max_score;
+    let score = d.score === undefined || d.score === null || d.score === '' ? null : parseInt(d.score, 10);
+    if (score !== null && !(score >= 0 && score <= max)) throw invalid({ score: `Оценка от 0 до ${max}` });
+    const comment = String(d.comment || '').trim();
+    if (decision === 'needs_work' && !comment) throw invalid({ comment: 'Напишите, что доработать' });
+    if (!['submitted', 'reviewing'].includes(s.status)) throw invalid({ detail: 'Нет новой версии для проверки' });
+    const v = where('versions', x => x.submission === s.id).sort((x, y) => y.number - x.number)[0];
+    insert('reviews', { version: v.id, reviewer: me.id, decision, score, comment, created_at: iso(now()) });
+    s.status = decision; if (decision === 'accepted') s.score = score; s.updated_at = iso(now());
+    audit(me, 'submission.review', 'Submission', s.id, { decision, score, version: v.number });
+    return submissionJson(s, true);
+  });
+
+  route('GET', 'teacher/queue', (me, d, q) => {
+    requireRoles(me, 'teacher', 'admin', 'superadmin');
+    const st = q.get('status');
+    let list = visibleSubmissions(me);
+    if (st === 'pending' || !st) list = list.filter(s => ['submitted', 'reviewing'].includes(s.status));
+    else if (st !== 'all') list = list.filter(s => s.status === st);
+    return list.sort((a, b) => a.updated_at.localeCompare(b.updated_at)).map(s => submissionJson(s));
+  });
+  route('GET', 'teacher/students', me => {
+    requireRoles(me, 'teacher', 'admin', 'superadmin');
+    return visibleEnrollments(me).map(e => {
+      const c = get('courses', e.course), st = get('users', e.student);
+      const lessonIds = courseLessons(c).map(l => l.id);
+      const watched = db.progress.filter(p => p.student === st.id && lessonIds.includes(p.lesson)).reduce((s, p) => s + p.watched_seconds, 0);
+      let overdue = 0;
+      for (const l of courseLessons(c)) for (const a of where('assignments', x => x.lesson === l.id && !x.is_archived && x.due_days)) {
+        const s = db.submissions.find(x => x.assignment === a.id && x.student === st.id);
+        if (new Date(e.access_from).getTime() + a.due_days * DAY < Date.now() && (!s || CAN_SUBMIT.includes(s.status))) overdue++;
+      }
+      const g = e.group ? get('groups', e.group) : null;
+      return { enrollment_id: e.id, student: person(st.id), course: c.title, group: g ? g.name : null, last_login: st.last_login,
+        progress: studentProgress(st.id, c), watched_minutes: Math.round(watched / 60), overdue, status_label: ESTATUS[e.status] };
+    });
+  });
+
+  route('GET', 'parent/children', me => {
+    requireRoles(me, 'parent');
+    return where('guardianships', g => g.parent === me.id).map(g => ({ id: g.child, name: fullName(get('users', g.child)), consent_at: g.consent_at }));
+  });
+  route('GET', 'parent/children/:id', (me, d, q, id) => {
+    requireRoles(me, 'parent');
+    if (!db.guardianships.some(g => g.parent === me.id && g.child === Number(id))) throw notFound();
+    const child = get('users', id);
+    const data = studentOverview(child); data.last_login = child.last_login; return data;
+  });
+
+  // ---------- перехват fetch ----------
+  const PUBLIC = ['auth/csrf', 'auth/login'];
+  async function handle(method, path, query, body, form) {
+    const r = routes.find(x => x.method === method && x.re.test(path));
+    if (!r) {
+      if (routes.some(x => x.re.test(path))) throw httpError(405, { detail: `Метод «${method}» не разрешён.` });
+      throw notFound();
+    }
+    let me = null;
+    const sid = localStorage.getItem(SESSION_KEY);
+    if (sid) { me = get('users', sid); if (!me || !me.is_active) { localStorage.removeItem(SESSION_KEY); me = null; } }
+    if (!me && !PUBLIC.includes(path)) throw httpError(401, { detail: 'Не выполнен вход' });
+    const id = (path.match(r.re) || [])[1];
+    const res = await r.fn(me, body || {}, query, id, form);
+    save();
+    return Array.isArray(res) && typeof res[0] === 'number' ? res : [200, res];
+  }
+
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async function (input, opts = {}) {
+    const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+    const i = url.pathname.indexOf('/api/');
+    if (url.origin !== location.origin || i < 0) return realFetch(input, opts);
+    const path = url.pathname.slice(i + 5).replace(/\/$/, '');
+    const method = (opts.method || 'GET').toUpperCase();
+    let body = null, form = null;
+    if (opts.body instanceof FormData) form = opts.body;
+    else if (typeof opts.body === 'string' && opts.body) { try { body = JSON.parse(opts.body); } catch (e) { body = {}; } }
+    let status, data;
+    try { [status, data] = await handle(method, path, url.searchParams, body, form); }
+    catch (e) {
+      if (e.status) { status = e.status; data = e.data; }
+      else { console.error(e); status = 500; data = { detail: 'Ошибка демо-версии: ' + e.message }; }
+    }
+    await new Promise(r => setTimeout(r, 60)); // как будто сходили на сервер
+    return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
+  };
+
+  // ---------- плашка «демо» ----------
+  document.addEventListener('DOMContentLoaded', () => {
+    const bar = document.createElement('div');
+    bar.className = 'demo-bar';
+    bar.innerHTML = '<b>Демо-версия</b> · сервера нет, все данные хранятся только в этом браузере ' +
+      '<button type="button" id="demoReset">Сбросить демо</button>';
+    document.body.prepend(bar);
+    document.getElementById('demoReset').onclick = () => { if (confirm('Удалить все изменения и вернуть демо-данные?')) window.tochkaDemoReset(); };
+  });
+})();

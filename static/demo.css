@@ -1,0 +1,20 @@
+/* Только для демо-версии на GitHub Pages */
+.demo-bar {
+  background: #fff4d6; color: #5c4400; font: 13px/1.4 Inter, system-ui, sans-serif;
+  padding: 7px 16px; text-align: center; border-bottom: 1px solid #f0d98a;
+}
+.demo-bar button {
+  margin-left: 10px; padding: 3px 12px; border-radius: 999px; border: 1px solid #c9a227;
+  background: #fff; color: #5c4400; font: inherit; cursor: pointer; width: auto;
+}
+.login-page .demo-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 10; }
+.demo-accounts { margin-top: 18px; padding-top: 14px; border-top: 1px solid #e5e9e4; font-size: 13px; text-align: left; }
+.demo-accounts p { margin: 0 0 8px; color: #555; }
+.demo-accounts code { background: #f1f5ef; padding: 1px 5px; border-radius: 4px; }
+.demo-accounts button {
+  display: block; width: 100%; margin: 4px 0; padding: 7px 10px; text-align: left;
+  background: #f6f8f5; color: #1d2b22; border: 1px solid #e1e7df; border-radius: 8px;
+  font: inherit; font-weight: 400; cursor: pointer;
+}
+.demo-accounts button:hover { background: #eaf4e3; border-color: #89c765; }
+.login-page { padding-top: 64px; }
