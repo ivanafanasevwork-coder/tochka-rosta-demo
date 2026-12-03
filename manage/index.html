@@ -15,6 +15,8 @@
 
   <nav>
     <button data-tab="courses" class="active">Курсы</button>
+    <button data-tab="clients">Клиенты</button>
+    <button data-tab="finance">Оплаты</button>
     <button data-tab="enroll">Зачисление</button>
     <button data-tab="users">Пользователи</button>
     <button data-tab="groups">Группы</button>
@@ -29,6 +31,7 @@
         <form class="card form-grid" id="courseForm">
           <label>Название <input name="title" required placeholder="Сварщик ручной дуговой сварки"></label>
           <label>Направление <input name="direction" placeholder="Сварочное производство"></label>
+          <label>Стоимость, ₽ <input name="price" type="number" min="0" step="100" placeholder="32000"></label>
           <label class="wide">Описание <textarea name="description"></textarea></label>
           <label>Как открываются уроки
             <select name="access_mode">
@@ -43,6 +46,77 @@
         <div id="coursesBox"></div>
       </div>
       <div id="builder" hidden></div>
+    </section>
+
+    <!-- CRM: клиенты -->
+    <section class="tab" id="clients">
+      <div id="clientList">
+        <div class="row crm-toolbar">
+          <h2>Клиенты</h2>
+          <div><button class="secondary small" id="exportClients">Выгрузить базу в CSV</button>
+            <button class="small" id="toggleNewClient">+ Новый клиент</button></div>
+        </div>
+        <form class="card form-grid" id="newClientForm" hidden>
+          <label>Фамилия <input name="last_name" required></label>
+          <label>Имя <input name="first_name" required></label>
+          <label>Отчество <input name="middle_name"></label>
+          <label>Телефон <input name="phone" placeholder="+7 …"></label>
+          <label>E-mail <input name="email" type="email"></label>
+          <label>Откуда пришёл <select name="source"></select></label>
+          <label class="wide">Комментарий <textarea name="notes" placeholder="Какой курс интересует, когда удобно связаться"></textarea></label>
+          <label class="wide check"><input type="checkbox" name="consent_pd"> Согласие на обработку персональных данных получено</label>
+          <div class="wide"><button type="submit">Добавить клиента</button></div>
+        </form>
+        <form class="filters" id="clientFilters">
+          <input name="q" placeholder="Поиск: ФИО, телефон, e-mail, организация">
+          <select name="status"></select>
+          <label><input type="checkbox" name="debt"> Только должники</label>
+          <button type="submit" class="secondary">Найти</button>
+        </form>
+        <div id="clientsBox"></div>
+        <h2>Организации-плательщики</h2>
+        <form class="card form-grid" id="orgForm">
+          <label>Название <input name="name" required placeholder="ООО «Ромашка»"></label>
+          <label>ИНН <input name="inn" placeholder="10 или 12 цифр"></label>
+          <label>КПП <input name="kpp"></label>
+          <label>Контактное лицо <input name="contact_name"></label>
+          <label>Телефон <input name="phone"></label>
+          <label>E-mail <input name="email" type="email"></label>
+          <div class="wide"><button type="submit" class="small">Добавить организацию</button></div>
+        </form>
+        <div id="orgBox"></div>
+      </div>
+      <div id="clientCard" hidden></div>
+    </section>
+
+    <!-- CRM: оплаты -->
+    <section class="tab" id="finance">
+      <h2>Оплаты и задолженность</h2>
+      <div class="grid3" id="finStats"></div>
+      <div class="funnel" id="funnel"></div>
+      <h2>Должники</h2>
+      <div id="debtorsBox"></div>
+      <h2>Продажи по курсам</h2>
+      <div id="salesBox"></div>
+      <h2>Журнал платежей</h2>
+      <form class="filters" id="payFilters">
+        <label>с&nbsp;<input name="from" type="date"></label>
+        <label>по&nbsp;<input name="to" type="date"></label>
+        <select name="kind"><option value="">Оплаты и возвраты</option><option value="payment">Только оплаты</option><option value="refund">Только возвраты</option></select>
+        <button type="submit" class="secondary">Показать</button>
+        <button type="button" class="secondary" id="exportPayments">CSV</button>
+      </form>
+      <div id="paymentsBox"></div>
+      <h2>Промокоды</h2>
+      <form class="card form-grid" id="promoForm">
+        <label>Промокод <input name="code" required placeholder="ОСЕНЬ15"></label>
+        <label>Скидка, % <input name="percent" type="number" min="1" max="100"></label>
+        <label>или скидка, ₽ <input name="amount" type="number" min="1"></label>
+        <label>Действует до <input name="valid_until" type="date"></label>
+        <label>Сколько раз можно применить <input name="max_uses" type="number" min="1" placeholder="без ограничения"></label>
+        <div class="wide"><button type="submit" class="small">Создать промокод</button></div>
+      </form>
+      <div id="promoBox"></div>
     </section>
 
     <!-- Зачисление -->
@@ -102,6 +176,7 @@
 
   <script src="../static/demo-api.js"></script>
   <script src="../static/api.js"></script>
+  <script src="../static/crm.js"></script>
   <script src="../static/manage.js"></script>
 </body>
 </html>
