@@ -186,10 +186,43 @@ function assignmentHtml(a) {
 
 // ---------- Мои работы ----------
 // ---------- Оплата (п. 6 ТЗ) ----------
+const rub = n => (Math.round((n || 0) * 100) / 100).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' ₽';
+const day = s => new Date(s + 'T12:00:00').toLocaleDateString('ru-RU');
+
+async function showPaymentNotice(student) {
+  const key = 'tochka-rosta.payment-notice.' + student.id;
+  try {
+    if (student.last_login && localStorage.getItem(key) === student.last_login) return;
+  } catch { /* The notice also works without browser storage. */ }
+
+  const { contracts } = await api('student/payments');
+  const overdue = contracts.filter(contract => contract.debt > 0);
+  if (!overdue.length) return;
+
+  const dialog = document.getElementById('paymentNotice');
+  document.getElementById('overdueContracts').innerHTML = overdue.map(contract => {
+    const dates = contract.schedule.filter(item => item.overdue).map(item => day(item.due_date));
+    const payer = contract.payer === 'organization'
+      ? 'Оплачивает ' + esc(contract.organization?.name || 'организация') : 'К оплате';
+    return `<section class="notice-contract">
+      <h3>${esc(contract.course.title)}</h3>
+      <div class="meta">Договор № ${esc(contract.number)}</div>
+      <p>${payer} · <strong>${rub(contract.debt)}</strong></p>
+      <div class="meta">Срок по графику — ${dates.join(', ')}</div>
+    </section>`;
+  }).join('');
+  dialog.addEventListener('close', () => {
+    if (dialog.returnValue === 'payments') {
+      showTab('payments');
+      document.querySelector('nav [data-tab="payments"]').focus();
+    }
+  }, { once: true });
+  dialog.showModal();
+  try { localStorage.setItem(key, student.last_login); } catch { /* Memory-only browsing. */ }
+}
+
 async function loadPayments() {
   const { contracts } = await api('student/payments');
-  const rub = n => (Math.round((n || 0) * 100) / 100).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' ₽';
-  const day = s => new Date(s + 'T12:00:00').toLocaleDateString('ru-RU');
   document.getElementById('paymentsBox').innerHTML = contracts.length ? contracts.map(k => `
     <div class="card">
       <div class="row"><div><b>${esc(k.course.title)}</b><div class="meta">Договор № ${esc(k.number)} от ${day(k.signed_at)}
@@ -222,7 +255,7 @@ async function loadWorks() {
 
 (async () => {
   try {
-    await requireRole('student');
+    const student = await requireRole('student');
     setupTabs(safe(async tab => {
       if (tracker) { tracker(); tracker = null; }
       if (tab === 'home') await loadHome();
@@ -230,6 +263,6 @@ async function loadWorks() {
       if (tab === 'works') await loadWorks();
       if (tab === 'payments') await loadPayments();
     }));
-    await loadHome();
+    await Promise.all([loadHome(), showPaymentNotice(student)]);
   } catch (e) { toast(e.message, true); }
 })();

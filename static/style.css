@@ -409,3 +409,18 @@ nav button { border-radius: 12px; }
   .table-wrap { max-width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+
+.payment-notice {
+  width: min(460px, calc(100% - 32px)); max-height: 85vh; overflow: auto;
+  margin: auto; padding: clamp(20px, 4vw, 32px); border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--surface); color: var(--text);
+  box-shadow: 0 24px 80px rgb(5 18 33 / 30%);
+}
+.payment-notice::backdrop { background: rgb(6 15 30 / 65%); }
+.notice-contract { background: var(--inset); border-left: 3px solid var(--orange);
+  border-radius: 8px; padding: 14px 16px; margin: 12px 0; overflow-wrap: anywhere; }
+.notice-contract h3 { font-size: 16px; }
+.notice-contract p { margin-top: 10px; }
+.notice-contract strong { color: var(--orange); font-variant-numeric: tabular-nums; }
+#paymentNoticeHelp { margin: 16px 0 20px; color: var(--muted); font-size: 14px; }
+.notice-actions { display: flex; gap: 8px; flex-wrap: wrap; }
