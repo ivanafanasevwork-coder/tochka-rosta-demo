@@ -24,16 +24,16 @@ async function selectChild() {
   try {
     const data = await api('parent/children/' + encodeURIComponent(childSelect.value));
     if (generation !== generationAtStart) return;
-    familyContent.innerHTML = `<h2>Прогресс</h2>${data.courses.map(c =>
+    familyContent.innerHTML = `<h2 id="familyProgress">Прогресс</h2>${data.courses.map(c =>
       `<article class="card"><h3>${esc(c.title)}</h3>${progressBar(c.progress.percent)}
       <p>Пройдено уроков: ${c.progress.lessons_done} из ${c.progress.lessons_total} · ${c.progress.percent}%</p></article>`).join('') || empty('Пока нет курсов.')}
-      <h2>Задания</h2>${data.assignments.map(a => `<article class="card"><h3>${esc(a.title)}</h3>
+      <h2 id="familyAssignments">Задания</h2>${data.assignments.map(a => `<article class="card"><h3>${esc(a.title)}</h3>
       ${a.description ? `<p class="lesson-body">${esc(a.description)}</p>` : ''}
       <p class="meta">${esc(a.course)} · ${esc(a.status)}${a.due ? ' · до ' + dateLabel(a.due) : ''}${a.score != null ? ' · оценка ' + esc(a.score) : ''}</p></article>`).join('') || empty('Заданий пока нет.')}
-      <h2>Результаты тестов</h2>${data.quiz_results.map(a => `<article class="card"><h3>${esc(a.title)}</h3>
+      <h2 id="familyResults">Результаты тестов</h2>${data.quiz_results.map(a => `<article class="card"><h3>${esc(a.title)}</h3>
       <p class="meta">${esc(a.course)} · Попытка ${a.number} · ${fmtDateTime(a.submitted_at)}</p>
       <p>${badge(a.passed ? 'accepted' : 'needs_work', stateLabel(a))} Баллы: ${scoreLabel(a)}</p></article>`).join('') || empty('Ребёнок пока не отправлял ответы на тесты.')}
-      <h2>Оплаты</h2>${data.contracts.map(paymentCard).join('') || empty('Договоров пока нет.')}`;
+      <h2 id="familyPayments">Оплаты</h2>${data.contracts.map(paymentCard).join('') || empty('Договоров пока нет.')}`;
   } catch (err) {
     if (generation === generationAtStart) familyContent.textContent = 'Данные ребёнка недоступны. ' + err.message;
   }

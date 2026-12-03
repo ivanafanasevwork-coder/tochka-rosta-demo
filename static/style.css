@@ -470,3 +470,38 @@ nav button { border-radius: 12px; }
 .quiz-card .timer { font-variant-numeric: tabular-nums; font-weight: 650; }
 .quiz-card ol { padding-left: 24px; }
 .quiz-card li { margin: 8px 0; }
+
+.help-trigger { white-space: nowrap; }
+.login-card .help-trigger { margin-top: 16px; width: 100%; }
+.guide-dialog {
+  width: min(620px, calc(100% - 24px)); max-height: min(84dvh, 770px); margin: auto;
+  padding: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+  background: var(--surface); color: var(--text); box-shadow: 0 24px 80px rgb(5 18 33 / 32%);
+}
+.guide-dialog[open] { display: flex; flex-direction: column; }
+.guide-dialog::backdrop { background: rgb(6 15 30 / 64%); }
+.guide-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 16px 22px; border-bottom: 1px solid var(--line); }
+.guide-head h2 { margin: 0; font-size: clamp(21px, 4vw, 27px); }
+.guide-head .meta { margin: 0 0 4px; }
+.guide-body { padding: 22px; overflow: auto; overscroll-behavior: contain; }
+.guide-intro { margin-bottom: 18px; }
+.guide-search { display: grid; gap: 6px; color: var(--muted); }
+.guide-list-title { font-size: 16px; margin: 20px 0 10px; }
+.guide-topics { display: grid; gap: 8px; }
+.guide-topic { display: grid; gap: 3px; text-align: left; }
+.guide-topic span, .guide-location, .guide-progress { color: var(--muted); font-size: 14px; }
+.guide-heading { font-size: clamp(20px, 4vw, 25px); margin: 16px 0 6px; overflow-wrap: anywhere; }
+.guide-steps { padding-left: 1.6em; margin: 18px 0; line-height: 1.55; }
+.guide-steps li + li { margin-top: 10px; }
+.guide-steps li::marker { font-weight: bold; color: var(--green-d); }
+.guide-actions, .guide-actions > div { display: flex; gap: 8px; flex-wrap: wrap; }
+.guide-actions { justify-content: space-between; margin-top: 16px; }
+.guide-progress { margin: 18px 0 5px; }
+.guide-dialog progress { display: block; width: 100%; height: 6px; accent-color: var(--green); }
+.guide-highlight { outline: 3px solid var(--ring); outline-offset: 2px; }
+@media (max-width: 760px) {
+  .user .help-trigger { grid-row: 2; grid-column: 1 / -1; justify-self: start; }
+  .user #userName { grid-row: 3; }
+  .user #logout { grid-row: 1; grid-column: 2; }
+  .guide-body, .guide-head { padding: 16px; }
+}
