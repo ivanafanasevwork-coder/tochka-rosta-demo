@@ -366,7 +366,7 @@
       (section === 'clients' && u.role === 'employee' && effectiveGrants(u).clients))).map(u =>
       ({id:u.id, role:u.role, username:u.username, full_name:fullName(u), is_active:true})),
       groups:section === 'groups' ? [] : db.groups.filter(g => !g.archived).map(({id,name}) => ({id,name})),
-      courses:section === 'groups' ? [] : db.courses.map(({id,title,status,price}) => ({id,title,status,price}))};
+      courses:section === 'groups' ? [] : db.courses.map(c => ({id:c.id,title:c.title,status:c.status,price:c.price,...courseAssignments(c),methods:c.plan && !c.price?['full']:c.plan?.methods || legacyMethods,installments:c.plan?.installments || 3}))};
   });
 
   route('GET', 'admin/staff-roles', me => {
@@ -564,6 +564,7 @@
     let teacher = null, group = null;
     if (d.teacher) { const t = get('users', d.teacher); if (!t || t.role !== 'teacher') throw notFound(); teacher = t.id; }
     if (d.group) { const g = get('groups', d.group); if (!g) throw notFound(); group = g.id; }
+    checkCourseAssignment(c,teacher,group);
     if (db.enrollments.some(e => e.student === st.id && e.course === c.id)) throw invalid({ detail: 'Ученик уже зачислен на этот курс' });
     const days = parseInt(d.days || 0, 10) || 0, t = now();
     const e = insert('enrollments', { student: st.id, course: c.id, teacher, group, status: 'active', access_from: iso(t),
@@ -821,7 +822,7 @@
     const dueNow = sched.filter(s => s.due_date < today).reduce((x, s) => x + cents(s.amount), 0);
     const closed = k.status === 'terminated' || k.status === 'draft';
     const debtC = closed ? 0 : Math.max(0, Math.min(dueNow, cents(k.total)) - paidC);
-    const st = k.total && paidC >= cents(k.total) ? ['paid', 'Оплачен'] : paidC > 0 ? ['partial', 'Оплачен частично'] : ['unpaid', 'Не оплачен'];
+    const st = paidC >= cents(k.total) ? ['paid', 'Оплачен'] : paidC > 0 ? ['partial', 'Оплачен частично'] : ['unpaid', 'Не оплачен'];
     return { paid: paidC / 100, refunded: refC / 100, remaining: Math.max(0, cents(k.total) - paidC) / 100, debt: debtC / 100,
       overdue_since: debtC && overdueSince ? overdueSince : null, next_payment: closed ? null : next,
       payment_status: st[0], payment_status_label: st[1], schedule };
@@ -844,6 +845,7 @@
       course: { id: k.course, title: get('courses', k.course).title }, payer: k.payer, payer_label: K_PAYER[k.payer],
       organization: org ? { id: org.id, name: org.name } : null, price: r2(k.price), discount: r2(k.discount), promo: promo ? promo.code : null,
       total: r2(k.total), status: k.status, status_label: K_STATUS[k.status], enrollment_id: k.enrollment, comment: k.comment }, contractMoney(k));
+    data.financing=k.financing || (data.schedule.length>1 ? 'internal' : 'full');
     if (withPayments) data.payments = paymentsOf(k.id).map(p => paymentJson(p, false));
     return data;
   }
@@ -866,11 +868,11 @@
       .map(u => ({ id: u.id, name: fullName(u), username: u.username }));
     Object.assign(data, { last_name: cl.last_name, first_name: cl.first_name, middle_name: cl.middle_name, birth_date: cl.birth_date,
       snils: cl.snils, education: cl.education, education_label: CL_EDU[cl.education], workplace: cl.workplace, consent_pd_at: cl.consent_pd_at,
-      consent_ads: cl.consent_ads, notes: cl.notes, updated_at: cl.updated_at,
+      consent_ads: cl.consent_ads, notes: cl.notes, notes_pinned:!!cl.notes_pinned, updated_at: cl.updated_at,
       account: u ? { id: u.id, username: u.username, is_active: u.is_active, last_login: u.last_login } : null,
       contracts: clientContracts(cl).map(k => contractJson(k)),
-      events: where('events', e => e.client === cl.id).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id).slice(0, 100)
-        .map(e => ({ id: e.id, kind: e.kind, kind_label: EV_KIND[e.kind], text: e.text, author: person(e.author), created_at: e.created_at })),
+      events: where('events', e => e.client === cl.id).sort((a, b) => Number(!!b.pinned)-Number(!!a.pinned) || b.created_at.localeCompare(a.created_at) || b.id - a.id).slice(0, 100)
+        .map(e => ({ id: e.id, kind: e.kind, kind_label: EV_KIND[e.kind], pinned:!!e.pinned, text: e.text, author: person(e.author), created_at: e.created_at })),
       learning: u ? where('enrollments', e => e.student === u.id).map(e => ({ enrollment_id: e.id, course: get('courses', e.course).title,
         status_label: ESTATUS[e.status], teacher: person(effectiveTeacher(e)), access_until: e.access_until,
         progress: studentProgress(u.id, get('courses', e.course)) })) : [] });
@@ -882,6 +884,8 @@
   }
   function applyClientFields(cl, d) {
     for (const f of ['last_name', 'first_name', 'middle_name', 'phone', 'email', 'workplace', 'notes']) if (f in d) cl[f] = String(d[f] || '').trim();
+    if ('notes_pinned' in d) cl.notes_pinned=d.notes_pinned===true;
+    if (!cl.notes) cl.notes_pinned=false;
     if ('snils' in d) {
       const g = String(d.snils || '').replace(/\D/g, '');
       if (g && g.length !== 11) throw invalid({ snils: 'СНИЛС — 11 цифр' });
@@ -1023,20 +1027,22 @@
       org = get('organizations', d.organization); if (!org) throw notFound();
     }
     const price = course.price || 0;
-    if (!price) throw invalid({ course: 'У курса не указана стоимость. Укажите её в конструкторе курса.' });
+    if (!price && !course.plan) throw invalid({ course: 'У курса не указана стоимость. Укажите её в конструкторе курса.' });
     const promo = d.promo ? findPromo(d.promo, signed) : null;
     const discount = promo ? (promo.percent ? r2(price * promo.percent / 100) : Math.min(price, promo.amount)) : (parseMoney(d, 'discount', false, true) || 0);
     if (discount > price) throw invalid({ discount: 'Скидка больше цены курса' });
-    const total = r2(price - discount), parts = parseInt(d.installments || 1, 10);
+    const total = r2(price - discount), parts = whole(d.installments || 1,1,12);
+    const financing=d.financing || (parts>1?'internal':'full');
+    if (!(course.plan && !price ? ['full'] : course.plan?.methods || legacyMethods).includes(financing) || (financing==='internal' ? parts<2 : parts!==1)) throw bad('Проверьте способ оплаты и график курса.');
     if (!(parts >= 1 && parts <= 12)) throw invalid({ installments: 'Рассрочка от 1 до 12 платежей' });
     const firstDue = parseDay(d, 'first_due', signed);
-    const k = insert('contracts', { number: '', client: cl.id, course: course.id, payer, organization: org ? org.id : null, signed_at: signed,
+    const k = insert('contracts', { number: '', client: cl.id, course: course.id, payer, financing, organization: org ? org.id : null, signed_at: signed,
       price, discount, promo: promo ? promo.id : null, total, status: 'active', enrollment: null, comment: field(d, 'comment', false), created_at: iso(now()) });
     k.number = `ТР-${signed.slice(0, 4)}-${String(k.id).padStart(5, '0')}`;
     const part = Math.floor(cents(total) / parts);
     for (let i = 0; i < parts; i++) insert('schedule', { contract: k.id, due_date: addMonths(firstDue, i), amount: (i === parts - 1 ? cents(total) - part * (parts - 1) : part) / 100 });
     advanceStatus(cl, 'contract');
-    const plan = parts === 1 ? 'полная оплата' : parts < 5 ? `рассрочка на ${parts} платежа` : `рассрочка на ${parts} платежей`;
+    const plan = parts === 1 ? financingNames[financing] : parts < 5 ? `рассрочка на ${parts} платежа` : `рассрочка на ${parts} платежей`;
     crmEvent(cl.id, `Договор ${k.number}: «${course.title}», ${rubTxt(total)}, ${plan}`, me);
     audit(me, 'contract.create', 'Contract', k.id, { client: cl.id, course: course.id, total: String(total) });
     return [201, contractJson(k)];
@@ -1085,11 +1091,12 @@
     if (k.enrollment) throw invalid({ detail: 'По этому договору ученик уже зачислен' });
     if (k.status !== 'active') throw invalid({ detail: 'Зачислить можно только по действующему договору' });
     if (!cl.user) throw invalid({ detail: 'Сначала создайте клиенту учётную запись ученика' });
-    const unpaid = contractMoney(k).paid <= 0;
+    const unpaid = k.total > 0 && contractMoney(k).paid <= 0;
     if (unpaid && !d.force) throw invalid({ detail: 'По договору нет оплаты. Зачисление без оплаты нужно подтвердить.', need_confirm: true });
     let teacher = null, group = null;
     if (d.teacher) { const t = get('users', d.teacher); if (!t || t.role !== 'teacher') throw notFound(); teacher = t.id; }
     if (d.group) { const g = get('groups', d.group); if (!g) throw notFound(); group = g.id; }
+    checkCourseAssignment(get('courses',k.course),teacher,group);
     if (db.enrollments.some(e => e.student === cl.user && e.course === k.course)) throw invalid({ detail: 'Ученик уже зачислен на этот курс' });
     const days = parseInt(d.days || 0, 10) || 0, t = now(), course = get('courses', k.course);
     const e = insert('enrollments', { student: cl.user, course: k.course, teacher, group, status: 'active', access_from: iso(t),
@@ -1185,8 +1192,8 @@
       assignments.push({ title: s.assignment.title, description: s.assignment.description, course: s.course.title, due: null, status: s.status_label, score: s.score });
     }
     const contracts = clientContracts(child).filter(k => k.status !== 'draft').map(k => {
-      const { paid, remaining, debt, schedule } = contractMoney(k);
-      return { number: k.number, course: get('courses', k.course).title, total: k.total, paid, remaining, debt, schedule,
+      const { paid, remaining, debt, schedule } = familyTerms(contractMoney(k),k.financing);
+      return { financing:k.financing, number: k.number, course: get('courses', k.course).title, total: k.total, paid, remaining, debt, schedule,
         payments: paymentsOf(k.id).map(p => ({ date: p.paid_at, amount: p.amount, kind: P_KIND[p.kind] })) };
     });
     const quiz_results = db.quizAttempts.filter(a => a.student === child.user && (!a.paper || assessmentResult(a).state !== 'active')).slice().reverse().map(a => {
@@ -1195,12 +1202,19 @@
     });
     return { courses, assignments, contracts, quiz_results };
   });
+  function familyTerms(data,financing) {
+    if(['credit','split'].includes(financing)){
+      Object.assign(data,{debt:0,overdue_since:null,next_payment:null,schedule:[],financing});
+      if(data.remaining>0)data.payment_status_label='Ожидается перевод партнёра';
+    }
+    return data;
+  }
   route('GET', 'student/payments', me => {
     requireRoles(me, 'student');
     const cl = db.clients.find(c => c.user === me.id);
     if (!cl) return { contracts: [] };
     return { contracts: clientContracts(cl).filter(k => k.status !== 'draft').map(k => {
-      const data = contractJson(k);
+      const data = familyTerms(contractJson(k),k.financing);
       delete data.comment;
       data.payments.forEach(p => { delete p.created_by; delete p.external_id; });
       return data;
@@ -1522,6 +1536,168 @@
     setGrades(q,a,marks); return assessmentResult(a);
   });
 
+  const financingNames = {full:'Полная оплата', credit:'Банковский кредит', split:'Сплит', internal:'Внутренняя рассрочка'};
+  const legacyMethods = ['full','internal'];
+  const planDefaults = {audience:'all', delivery:'online', hours:0, weeks:0, starts:null, ends:null, timetable:'',
+    methods:legacyMethods, installments:3, teachers:[], groups:[], practices:[]};
+  function planJson(c) {
+    return {...planDefaults, ...c.plan, id:c.id, title:c.title, price:c.price || 0, direction:c.direction,
+      description:c.description, access_mode:c.access_mode};
+  }
+  const bad = detail => invalid({detail});
+  function whole(value, min, max) {
+    const n = Number(value);
+    if (!Number.isInteger(n) || n < min || n > max) throw bad('Проверьте числовые значения.');
+    return n;
+  }
+  function line(value, max, required = false) {
+    const s = String(value ?? '').trim();
+    if (s.length > max || (required && !s)) throw bad('Проверьте заполнение и длину полей.');
+    return s;
+  }
+  function courseAssignments(course) {
+    const groups=(course.plan?.groups || []).map(row=>row.group);
+    const teachers=new Set(course.plan?.teachers || []);
+    for(const id of groups){const t=get('groups',id)?.teacher;if(t)teachers.add(t);}
+    return {group_ids:groups,teacher_ids:[...teachers]};
+  }
+  function checkCourseAssignment(course,teacher,group) {
+    const {teacher_ids,group_ids}=courseAssignments(course);
+    if(teacher && teacher_ids.length && !teacher_ids.includes(teacher))throw bad('Этот преподаватель не назначен на курс.');
+    if(group && group_ids.length && !group_ids.includes(group))throw bad('Эта группа не назначена на курс.');
+  }
+  function saveCoursePlan(me, d, id) {
+    requireManager(me,'courses',true);
+    let c = id ? get('courses',id) : null;
+    if (id && !c) throw notFound();
+    if (!['all','adult','child'].includes(d.audience) || !['online','onsite','mixed'].includes(d.delivery) ||
+        !Object.hasOwn(ACCESS,d.access_mode) || !Array.isArray(d.methods) || !d.methods.length ||
+        d.methods.some(k=>!Object.hasOwn(financingNames,k))) throw bad('Проверьте аудиторию, формат и варианты оплаты.');
+    const starts = d.starts ? parseDay(d,'starts') : null, ends = d.ends ? parseDay(d,'ends') : null;
+    if (starts && ends && ends < starts) throw bad('Окончание курса должно быть не раньше начала.');
+    const title=line(d.title,200,true), price=parsePrice(d), direction=line(d.direction,150), description=line(d.description,10000);
+    if (!Number.isFinite(price) || price > 9999999999.99) throw bad('Проверьте стоимость.');
+    const teachers=[...new Set(d.teachers.map(Number))];
+    if (teachers.some(i=>{const u=get('users',i);return u?.role!=='teacher' || (!u.is_active && !c?.plan?.teachers.includes(i));})) throw bad('Выберите действующего преподавателя.');
+    const groups = [], practices=[];
+    for (const row of d.groups) {
+      let g = get('groups',row.group);
+      if (!row.group) {
+        requireManager(me,'groups',true);
+        const name=line(row.name,100,true);
+        if (db.groups.some(v=>v.name.toLowerCase()===name.toLowerCase())) throw bad('Группа уже есть. Выберите её из списка.');
+        if (row.teacher && !db.users.some(u=>u.id===row.teacher && u.role==='teacher' && u.is_active)) throw bad('Преподаватель недоступен.');
+        g=insert('groups',{name,teacher:row.teacher || null,archived:false});
+      }
+      if (!g || (g.archived && !c?.plan?.groups.some(row=>row.group===g.id)) || groups.some(row=>row.group===g.id)) throw bad('Проверьте список групп.');
+      groups.push({group:g.id,timetable:line(row.timetable,240)});
+    }
+    for (const row of d.practices) {
+      let org=get('organizations',row.company);
+      if (!row.company) {
+        requireManager(me,'clients',true);
+        const name=line(row.name,255,true);
+        org=db.organizations.find(o=>o.name.toLowerCase()===name.toLowerCase()) || insert('organizations',{name,inn:'',kpp:'',phone:'',email:'',contact_name:''});
+      }
+      if (!org) throw bad('Выберите компанию.');
+      practices.push({title:line(row.title,200,true),company:org.id,confirmed:row.confirmed===true,hours:whole(row.hours,0,100000),details:line(row.details,500)});
+    }
+    const plan={audience:d.audience,delivery:d.delivery,starts,ends,hours:whole(d.hours,0,100000),weeks:whole(d.weeks,0,1000),
+      timetable:line(d.timetable,240),methods:[...new Set(d.methods)],installments:whole(d.installments,2,12),teachers,groups,practices};
+    if (!c) c=insert('courses',{status:'draft',version:0,published_at:null,created_at:iso(now())});
+    Object.assign(c,{title,direction,description,price,access_mode:d.access_mode,plan});
+    audit(me,'course.plan','Course',c.id);
+    return planJson(c);
+  }
+  route('GET','crm/course-options',me=>{
+    requireManager(me,'courses');
+    return {teachers:db.users.filter(u=>u.role==='teacher').map(u=>({id:u.id,name:fullName(u),active:u.is_active})),
+      groups:db.groups.map(({id,name,teacher,archived})=>({id,name,teacher,archived})),
+      companies:db.organizations.map(({id,name})=>({id,name}))};
+  });
+  route('GET','crm/course-plans/:id',(me,d,q,id)=>{requireManager(me,'courses');const c=get('courses',id);if(!c)throw notFound();return planJson(c);});
+  route('PUT','crm/course-plans/:id',(me,d,q,id)=>saveCoursePlan(me,d,id));
+  route('POST','crm/course-plans',(me,d)=>[201,saveCoursePlan(me,d)]);
+  route('PATCH','crm/events/:id/pin',(me,d,q,id)=>{
+    requireManager(me,'clients',true);const e=get('events',id);if(!e)throw notFound();
+    if(e.kind==='system' || typeof d.pinned!=='boolean')throw bad('Закрепить можно комментарий сотрудника.');
+    e.pinned=d.pinned;return {pinned:e.pinned};
+  });
+
+  const workStaff = u => u && u.is_active && ['employee','teacher','admin','superadmin'].includes(u.role);
+  const workPerson = u => ({id:u.id,name:fullName(u),username:u.username,role:u.job_title || ROLE[u.role],active:workStaff(u)});
+  const canShare = u => isManager(u) || (u.role==='employee' && Boolean(effectiveGrants(u).clients));
+  function needStaff(me) {
+    if(!workStaff(me))throw denied();
+    db.chats ||= [];db.chatMessages ||= [];
+  }
+  function roomMember(me,id) {
+    needStaff(me);const room=get('chats',id);
+    if(!room?.members.includes(me.id))throw notFound();
+    return room;
+  }
+  function selectedPeople(ids,me) {
+    if(!Array.isArray(ids))throw bad('Выберите сотрудников.');
+    const users=[...new Set(ids.map(Number))].filter(id=>id!==me.id);
+    if(!users.length || users.length>200 || users.some(id=>!workStaff(get('users',id))))throw bad('Выберите действующих сотрудников.');
+    return users;
+  }
+  function visibleMessage(msg,me) {
+    const cl=msg.client && get('clients',msg.client);
+    return {id:msg.id,sender:msg.sender,name:fullName(get('users',msg.sender)),mine:me.id===msg.sender,text:msg.text,deleted:msg.deleted,at:msg.at,
+      client:!cl?null:canShare(me)?{id:cl.id,name:clName(cl)}:{restricted:true},
+      reactions:Object.entries(msg.reactions).filter(([,ids])=>ids.length).map(([emoji,ids])=>({emoji,count:ids.length,mine:ids.includes(me.id)}))};
+  }
+  route('GET','chat/directory',me=>{needStaff(me);return {me:me.id,can_share:canShare(me),people:db.users.filter(workStaff).map(workPerson)};});
+  route('GET','chat/rooms',me=>{
+    needStaff(me);
+    return db.chats.filter(r=>r.members.includes(me.id)).map(r=>{
+      const msgs=where('chatMessages',m=>m.chat===r.id);
+      return {id:r.id,title:r.group?r.title:fullName(get('users',r.members.find(i=>i!==me.id))),group:r.group,members:r.members.map(id=>workPerson(get('users',id))),
+        mentioned:msgs.some(m=>m.id>(r.read[me.id]||0) && !m.deleted && m.sender!==me.id && (m.text.match(/(?:^|\s)[@+][\p{L}\p{N}_.@+-]+/gu)||[]).some(t=>t.trim().slice(1).replace(/\.$/,'').toLowerCase()===me.username.toLowerCase())),
+        latest:msgs.at(-1)?.id || 0,unread:msgs.filter(m=>m.id>(r.read[me.id]||0) && m.sender!==me.id && !m.deleted).length};
+    }).sort((a,b)=>b.latest-a.latest || b.id-a.id);
+  });
+  route('POST','chat/rooms',(me,d)=>{
+    needStaff(me);const ids=selectedPeople(d.members,me),group=d.group===true;
+    if(!group && ids.length!==1)throw bad('Выберите одного собеседника.');
+    const old=!group && db.chats.find(r=>!r.group && r.members.includes(me.id) && r.members.includes(ids[0]));
+    const room=old || insert('chats',{title:group?line(d.title,120,true):'',group,members:[me.id,...ids],read:{}});
+    return [201,{id:room.id}];
+  });
+  route('POST','chat/rooms/:id/members',(me,d,q,id)=>{
+    const r=roomMember(me,id);if(!r.group)throw bad('Это личный чат.');
+    r.members=[...new Set([...r.members,...selectedPeople(d.members,me)])];return {ok:true};
+  });
+  route('GET','chat/rooms/:id/messages',(me,d,q,id)=>{
+    const r=roomMember(me,id),before=Number(q.get('before'));
+    const rows=where('chatMessages',m=>m.chat===r.id && (!before || m.id<before));
+    return {messages:rows.slice(-50).map(m=>visibleMessage(m,me)),older:rows.length>50};
+  });
+  route('POST','chat/rooms/:id/messages',(me,d,q,id)=>{
+    const r=roomMember(me,id),text=line(d.text,8000),client=d.client?Number(d.client):null;
+    if(!r.group && !workStaff(get('users',r.members.find(i=>i!==me.id))))throw bad('Учётная запись собеседника отключена.');
+    if(client){if(!canShare(me))throw denied();getClient(client);}
+    if(!text && !client)throw bad('Введите сообщение или приложите карточку клиента.');
+    if(!/^[a-f0-9-]{36}$/i.test(d.nonce))throw bad('Некорректный идентификатор сообщения.');
+    const msg=db.chatMessages.find(m=>m.chat===r.id && m.sender===me.id && m.nonce===d.nonce) ||
+      insert('chatMessages',{chat:r.id,sender:me.id,nonce:d.nonce,text,client,at:iso(now()),reactions:{},deleted:false});
+    return [201,visibleMessage(msg,me)];
+  });
+  route('POST','chat/rooms/:id/read',(me,d,q,id)=>{
+    const r=roomMember(me,id);const msg=get('chatMessages',d.upto);if(msg?.chat!==r.id)throw notFound();
+    r.read[me.id]=Math.max(r.read[me.id]||0,msg.id);return {ok:true};
+  });
+  function ownRoomMessage(me,id){needStaff(me);const m=get('chatMessages',id);if(!m)throw notFound();roomMember(me,m.chat);return m;}
+  route('DELETE','chat/messages/:id',(me,d,q,id)=>{
+    const m=ownRoomMessage(me,id);if(m.sender!==me.id)throw denied();
+    Object.assign(m,{deleted:true,text:'',client:null,reactions:{}});return {ok:true};
+  });
+  route('PATCH','chat/messages/:id',(me,d,q,id)=>{
+    const m=ownRoomMessage(me,id);if(m.deleted || !['👍','❤️','🔥','🎉','✅','👀'].includes(d.emoji))throw bad('Реакция недоступна.');
+    const ids=new Set(m.reactions[d.emoji]||[]);if(d.active)ids.add(me.id);else ids.delete(me.id);m.reactions[d.emoji]=[...ids];return {ok:true};
+  });
+
   // ---------- перехват fetch ----------
   const PUBLIC = ['auth/csrf', 'auth/login'];
   async function handle(method, path, query, body, form) {
@@ -1540,8 +1716,14 @@
     if (sid) { me = get('users', sid); if (!me || !me.is_active) { localStorage.removeItem(SESSION_KEY); me = null; } }
     if (!me && !PUBLIC.includes(path)) throw httpError(401, { detail: 'Не выполнен вход' });
     const id = (path.match(r.re) || [])[1];
-    const res = await r.fn(me, body || {}, query, id, form);
-    save();
+    let res;
+    try {
+      res = await r.fn(me, body || {}, query, id, form);
+      if (method !== 'GET' || JSON.stringify(db) !== stored) save();
+    } catch (err) {
+      if (stored) { db=JSON.parse(stored); savedSnapshot=stored; }
+      throw err;
+    }
     return Array.isArray(res) && typeof res[0] === 'number' ? res : [200, res];
   }
 
@@ -1556,7 +1738,10 @@
     if (opts.body instanceof FormData) form = opts.body;
     else if (typeof opts.body === 'string' && opts.body) { try { body = JSON.parse(opts.body); } catch (e) { body = {}; } }
     let status, data;
-    try { [status, data] = await handle(method, path, url.searchParams, body, form); }
+    try {
+      const run = () => handle(method, path, url.searchParams, body, form);
+      [status, data] = await (navigator.locks ? navigator.locks.request(DB_KEY, run) : run());
+    }
     catch (e) {
       if (e.status) { status = e.status; data = e.data; }
       else { console.error(e); status = 500; data = { detail: 'Ошибка демо-версии: ' + e.message }; }

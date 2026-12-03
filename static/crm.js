@@ -94,8 +94,12 @@ async function openClient(id) {
   document.getElementById('clientList').hidden = true;
   const box = document.getElementById('clientCard');
   box.hidden = false;
-  const teacherOpts = '<option value="">— не назначен —</option>' + teachers.filter(t => t.is_active).map(t => `<option value="${t.id}">${esc(t.full_name)}</option>`).join('');
-  const groupOpts = '<option value="">— без группы —</option>' + groupList.filter(g => !g.archived).map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+  const teacherOpts = course => '<option value="">— не назначен —</option>' + teachers.filter(t => t.is_active && (!course?.teacher_ids?.length || course.teacher_ids.includes(t.id))).map(t => `<option value="${t.id}">${esc(t.full_name)}</option>`).join('');
+  const groupOpts = course => '<option value="">— без группы —</option>' + groupList.filter(g => !g.archived && (!course?.group_ids?.length || course.group_ids.includes(g.id))).map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+  function mainNote() {
+    return `<article class="client-note ${c.notes_pinned?'is-pinned':''}"><div><small>${c.notes_pinned?'Закреплено · ':''}Комментарий к карточке</small><p>${esc(c.notes)}</p></div>
+      ${crmCan('clients',true)?`<button type="button" class="secondary small" data-pin-main>${c.notes_pinned?'Открепить':'Закрепить'}</button>`:''}</article>`;
+  }
   box.innerHTML = `
     <button class="secondary small back" id="backClients">← ${ageGroups[c.age_group]}</button>
     <button type="button" class="secondary small" id="startCardTour">Обучение по карточке</button>
@@ -104,6 +108,17 @@ async function openClient(id) {
         <div class="meta">${ageGroups[c.age_group]} · ${esc(c.source_label)} · добавлен ${dayStr(c.created_at)} · ответственный: ${esc(c.manager ? c.manager.name : 'не назначен')}</div></div>
       <label class="status-pick">Статус <select id="clientStatus">${options(CLIENT_STATUS, c.status)}</select></label>
     </div>
+    <section class="card client-notes"><h3>Комментарии</h3>
+      ${c.notes && c.notes_pinned?mainNote():''}
+      <form class="inline-form" id="eventForm"><select name="kind" aria-label="Тип записи">${options(EVENT_KINDS,'note')}</select>
+        <input name="text" maxlength="8000" required aria-label="Новый комментарий" placeholder="Добавить комментарий или итог разговора">
+        <button type="submit" class="small">Добавить</button></form>
+      ${c.events.filter(e=>e.pinned).map(e=>clientEventHtml(e,true)).join('')}
+      ${c.notes && !c.notes_pinned?mainNote():''}
+      ${c.events.some(e=>!e.pinned && e.kind!=='system') ? clientEventHtml(c.events.find(e=>!e.pinned && e.kind!=='system'),false) : ''}
+      <details><summary>История карточки · ${c.events.length}</summary>
+      ${c.events.map(e=>clientEventHtml(e,false)).join('') || '<p class="meta">Записей пока нет.</p>'}</details>
+    </section>
     <div class="grid3 crm-stats">
       <div class="card"><div class="meta">К оплате по договорам</div><div class="stat">${rub(c.total)}</div></div>
       <div class="card"><div class="meta">Оплачено</div><div class="stat">${rub(c.paid)}</div>${c.total ? progressBar(c.paid * 100 / c.total) : ''}</div>
@@ -114,6 +129,7 @@ async function openClient(id) {
       <div>
         <h3 class="sub-h">Данные клиента</h3>
         <form class="card form-grid" id="clientEdit">
+          <label class="wide">Комментарий <textarea name="notes">${esc(c.notes)}</textarea></label>
           <label>Фамилия <input name="last_name" value="${esc(c.last_name)}" required></label>
           <label>Имя <input name="first_name" value="${esc(c.first_name)}" required></label>
           <label>Отчество <input name="middle_name" value="${esc(c.middle_name)}"></label>
@@ -127,7 +143,7 @@ async function openClient(id) {
           <label>Работодатель <select name="organization">${orgOptions(c.organization && c.organization.id)}</select></label>
           <label>Откуда пришёл <select name="source">${options(SOURCES, c.source)}</select></label>
           <label>Ответственный <select name="manager">${managerOptions(c.manager && c.manager.id)}</select></label>
-          <label class="wide">Комментарий <textarea name="notes">${esc(c.notes)}</textarea></label>
+
           <div class="wide consent">
             ${c.consent_pd_at ? `✓ Согласие на обработку персональных данных получено ${dayStr(c.consent_pd_at)}`
               : '<label class="check"><input type="checkbox" name="consent_pd"> Согласие на обработку персональных данных получено</label>'}
@@ -162,20 +178,12 @@ async function openClient(id) {
             ${progressBar(l.progress.percent)}<div class="meta">${l.progress.percent}% · ${esc(l.teacher ? l.teacher.name : 'преподаватель не назначен')}
             ${l.access_until ? ' · доступ до ' + fmtDate(l.access_until) : ''}</div></div>`).join('')
           : '<div class="card empty">Не зачислен ни на один курс</div>'}
-        <h3 class="sub-h">История</h3>
-        <form class="card inline-form" id="eventForm">
-          <select name="kind" class="small-select">${options(EVENT_KINDS, 'call')}</select>
-          <input name="text" required placeholder="Что обсудили, о чём договорились">
-          <button type="submit" class="small">Добавить</button>
-        </form>
-        <div class="card timeline">${c.events.map(e => `<div class="ev ev-${e.kind}">
-            <div class="meta">${fmtDateTime(e.created_at)} · ${esc(e.kind_label)}${e.author ? ' · ' + esc(e.author.name) : ''}</div>
-            <div>${esc(e.text)}</div></div>`).join('') || '<div class="empty">Пока пусто</div>'}</div>
+
       </div>
     </div>
 
     <h3 class="sub-h">Договоры и оплаты</h3>
-    ${c.contracts.map(k => contractHtml(k, teacherOpts, groupOpts)).join('') || '<div class="card empty">Договоров пока нет</div>'}
+    ${c.contracts.map(k => {const course=courseList.find(c=>c.id===k.course.id);return contractHtml(k,teacherOpts(course),groupOpts(course));}).join('') || '<div class="card empty">Договоров пока нет</div>'}
     <h3 class="sub-h">Новый договор</h3>
     <form class="card form-grid" id="contractForm">
       <label>Курс <select name="course" required>${courseList.map(x => `<option value="${x.id}" data-price="${x.price}">${esc(x.title)} — ${x.price ? rub(x.price) : 'цена не указана'}</option>`).join('')}</select></label>
@@ -184,7 +192,9 @@ async function openClient(id) {
       <label>Организация-плательщик <select name="organization">${orgOptions(c.organization && c.organization.id)}</select></label>
       <label>Промокод <input name="promo" placeholder="если есть"></label>
       <label>Скидка вручную, ₽ <input name="discount" type="number" min="0" step="100" placeholder="0"></label>
-      <label>Оплата <select name="installments">${[1, 2, 3, 4, 6, 10, 12].map(n => `<option value="${n}">${n === 1 ? 'Полностью, одним платежом' : `Рассрочка: ${n} платежей раз в месяц`}</option>`).join('')}</select></label>
+      <label>Условия оплаты <select name="financing"></select></label>
+      <label data-internal>Ежемесячных платежей <input type="number" name="installments" min="2" max="12"></label>
+
       <label>Срок первого платежа <input name="first_due" type="date" value="${today()}"></label>
       <div class="wide"><button type="submit">Оформить договор</button></div>
     </form>`;
@@ -224,6 +234,22 @@ async function openClient(id) {
     await api(`crm/clients/${id}/account`, { method: 'POST', body: formData(e.target) });
     toast('Логин создан'); openClient(id);
   });
+  const mainPin=box.querySelector('[data-pin-main]');
+  if(mainPin)mainPin.onclick=safe(async()=>{await api('crm/clients/'+id,{method:'PATCH',body:{notes_pinned:!c.notes_pinned}});await openClient(id);});
+  box.querySelectorAll('[data-pin]').forEach(b=>b.onclick=safe(async()=>{
+    await api('crm/events/'+b.dataset.pin+'/pin',{method:'PATCH',body:{pinned:b.dataset.active!=='true'}});
+    await openClient(id);
+  }));
+  const contractForm=document.getElementById('contractForm');
+  const cf=contractForm.elements;
+  const changeFinancing=()=>{const internal=cf.financing.value==='internal';contractForm.querySelector('[data-internal]').hidden=!internal;cf.installments.disabled=!internal;};
+  function courseTerms(){
+    const course=courseList.find(v=>v.id===Number(cf.course.value));
+    const methods=course?.methods || ['full','internal'];
+    cf.financing.replaceChildren(...methods.map(v=>new Option(FINANCING[v],v)));
+    cf.installments.value=course?.installments || 3;changeFinancing();
+  }
+  cf.course.onchange=courseTerms;cf.financing.onchange=changeFinancing;courseTerms();
   document.getElementById('eventForm').onsubmit = safe(async e => {
     e.preventDefault();
     await api(`crm/clients/${id}/events`, { method: 'POST', body: formData(e.target) });
@@ -264,12 +290,17 @@ async function openClient(id) {
   }));
 }
 
+function clientEventHtml(e, featured) {
+  const pin=crmCan('clients',true) && e.kind!=='system' ? `<button class="secondary small" type="button" data-pin="${e.id}" data-active="${!!e.pinned}">${e.pinned?'Открепить':'Закрепить'}</button>` : '';
+  return `<article class="client-note ${featured?'is-pinned':''}"><div><small>${e.pinned?'Закреплено · ':''}${esc(e.kind_label)} · ${fmtDateTime(e.created_at)} ${e.author?' · '+esc(e.author.name):''}</small><p>${esc(e.text)}</p></div>${pin}</article>`;
+}
+
 function contractHtml(k, teacherOpts, groupOpts) {
   return `<div class="card contract">
     <div class="row">
       <div><b>№ ${esc(k.number)}</b> от ${dayStr(k.signed_at)} · ${esc(k.course.title)}
         <div class="meta">Плательщик: ${esc(k.organization ? k.organization.name : 'сам клиент')}
-          · цена ${rub(k.price)}${k.discount ? ` − скидка ${rub(k.discount)}${k.promo ? ' (промокод ' + esc(k.promo) + ')' : ''}` : ''} = <b>${rub(k.total)}</b></div></div>
+          · ${esc(FINANCING[k.financing] || FINANCING.full)} · цена ${rub(k.price)}${k.discount ? ` − скидка ${rub(k.discount)}${k.promo ? ' (промокод ' + esc(k.promo) + ')' : ''}` : ''} = <b>${rub(k.total)}</b></div></div>
       <div class="contract-side">${badge(PAY_BADGE[k.payment_status], k.payment_status_label)}
         <select class="small-select" data-kstatus="${k.id}">${options(CONTRACT_STATUS, k.status)}</select></div>
     </div>

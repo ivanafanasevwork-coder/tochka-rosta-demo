@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="../static/glass.css?v=1825e19661f5">
   <link rel="stylesheet" href="../static/appearance.css?v=1cabdb72be97">
   <script defer src="../static/appearance.js?v=975a867002bc"></script>
+  <link rel="stylesheet" href="../static/studio-chat.css?v=ed7614a9149a">
   <link rel="stylesheet" href="../static/demo.css?v=737cd38361d1">
 </head>
 <body class="crm-page">
@@ -50,6 +51,7 @@
         <div class="nav-group"><span class="nav-caption">Управление</span>
           <button type="button" data-tab="staff"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-users"/></svg>Сотрудники</button>
           <button type="button" data-tab="users"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-users"/></svg>Пользователи</button>
+          <button type="button" data-tab="messenger"><svg class="crm-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11a8 8 0 0 1-8 8H8l-5 3 1-6A8 8 0 1 1 21 11Z"/></svg>Мессенджер</button>
           <button type="button" data-tab="audit"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-audit"/></svg>Журнал действий</button>
         </div>
       </nav>
@@ -96,22 +98,7 @@
     <!-- Курсы и конструктор -->
     <section class="tab" id="courses">
       <div id="courseList">
-        <h2>Новый курс</h2>
-        <form class="card form-grid" id="courseForm">
-          <label>Название <input name="title" required placeholder="Сварщик ручной дуговой сварки"></label>
-          <label>Направление <input name="direction" placeholder="Сварочное производство"></label>
-          <label>Стоимость, ₽ <input name="price" type="number" min="0" step="100" placeholder="32000"></label>
-          <label class="wide">Описание <textarea name="description"></textarea></label>
-          <label>Как открываются уроки
-            <select name="access_mode">
-              <option value="all">Все уроки сразу</option>
-              <option value="sequential">Последовательно, после прохождения предыдущего</option>
-              <option value="schedule">По расписанию</option>
-            </select>
-          </label>
-          <div class="wide"><button type="submit">Создать курс</button></div>
-        </form>
-        <h2>Все курсы</h2>
+        <div class="row crm-toolbar"><h2>Курсы</h2><button type="button" id="newCourse">+ Создать курс</button></div>
         <div id="coursesBox"></div>
       </div>
       <div id="builder" hidden></div>
@@ -258,7 +245,8 @@
       <h2>Журнал действий сотрудников</h2>
       <div id="auditBox"></div>
     </section>
-      </main>
+        <section class="tab" id="messenger" aria-label="Мессенджер"></section>
+  </main>
     </div>
   </div>
 
@@ -294,14 +282,16 @@
     </form>
   </dialog>
 
-  <script src="../static/demo-api.js?v=1ca2913afb9e"></script>
+  <script src="../static/demo-api.js?v=876fba2e8822"></script>
   <script src="../static/api.js?v=8c7281f9f167"></script>
   <script src="../static/tour.js?v=ee65cfb8d14f"></script>
   <script src="../static/crm-tour.js?v=3c6d5c166c27"></script>
-  <script src="../static/guide.js?v=2c18d337f28d"></script>
-  <script src="../static/crm.js?v=0d1d138cf84b"></script>
+  <script src="../static/guide.js?v=34f54ff71247"></script>
+  <script src="../static/crm.js?v=a079e895b8c1"></script>
   <script src="../static/workspace.js?v=e31e2ab76f4d"></script>
-  <script src="../static/employees.js?v=8667ebe65ef1"></script>
-  <script src="../static/manage.js?v=04a423432edd"></script>
+  <script src="../static/employees.js?v=0f87e45d6197"></script>
+  <script src="../static/course-studio.js?v=81553e5c698f"></script>
+  <script src="../static/staff-chat.js?v=4dcc7abc98c8"></script>
+  <script src="../static/manage.js?v=62ed93ee53c4"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@ function paymentCard(contract) {
   const schedule = contract.schedule.map(s => `<li>${dateLabel(s.due_date)} · ${price(s.amount)} · ${s.paid ? 'Оплачено' : s.overdue ? 'Просрочено' : 'Ожидается'}</li>`);
   const history = contract.payments.map(p => `<li>${dateLabel(p.date)} · ${esc(p.kind)} · ${price(p.amount)}</li>`);
   return `<article class="card"><h3>${esc(contract.course)}</h3><p class="meta">Договор № ${esc(contract.number)}</p>
-    <p>Оплачено ${price(contract.paid)} из ${price(contract.total)}. Остаток — ${price(contract.remaining)}.</p>
+    ${['credit','split'].includes(contract.financing) ? `<p>${contract.financing==='credit'?'Банковский кредит':'Сплит'} · центр получил ${price(contract.paid)} из ${price(contract.total)}. Даты платежей семьи указаны в графике партнёра.</p>` : `<p>Оплачено ${price(contract.paid)} из ${price(contract.total)}. Остаток — ${price(contract.remaining)}.</p>`}
     ${contract.debt > 0 ? `<p class="debt">Просрочено: ${price(contract.debt)}</p>` : ''}
     ${schedule.length ? `<details><summary data-payment-schedule>График платежей</summary><ul>${schedule.join('')}</ul></details>` : ''}
     ${history.length ? `<details><summary>История оплат</summary><ul>${history.join('')}</ul></details>` : ''}

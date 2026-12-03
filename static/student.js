@@ -235,7 +235,8 @@ async function loadPayments() {
       <div class="row"><div><b>${esc(k.course.title)}</b><div class="meta">Договор № ${esc(k.number)} от ${day(k.signed_at)}
         ${k.organization ? ' · оплачивает ' + esc(k.organization.name) : ''}</div></div>
         ${badge(k.payment_status === 'paid' ? 'accepted' : k.debt > 0 ? 'rejected' : 'needs_work', k.debt > 0 ? 'Есть просроченный платёж' : k.payment_status_label)}</div>
-      ${progressBar(k.total ? k.paid * 100 / k.total : 0)}
+      ${['credit','split'].includes(k.financing)?'<p class="meta">'+(k.financing==='credit'?'Банковский кредит':'Сплит')+' · даты ваших платежей указаны в графике партнёра.</p>':''}
+      ${progressBar(k.total ? k.paid * 100 / k.total : 100)}
       <div class="meta">Оплачено ${rub(k.paid)} из ${rub(k.total)}${k.discount ? ' (скидка ' + rub(k.discount) + ')' : ''}
         ${k.next_payment ? ` · следующий платёж <b>${rub(k.next_payment.amount)}</b> до ${day(k.next_payment.due_date)}` : ''}</div>
       ${k.schedule.length > 1 ? `<table class="mini" style="margin-top:10px">${k.schedule.map(s => `<tr><td>${day(s.due_date)}</td><td>${rub(s.amount)}</td>

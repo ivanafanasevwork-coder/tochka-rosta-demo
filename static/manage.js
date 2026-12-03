@@ -11,6 +11,17 @@ async function loadRefs(section) {
     .map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join(''), '— без группы —'));
   target.querySelectorAll('.sel-course').forEach(s => s.innerHTML = courses
     .map(c => `<option value="${c.id}">${esc(c.title)}${c.status !== 'published' ? ' (черновик)' : ''}</option>`).join(''));
+  if(section==='enroll'){
+    const form=document.getElementById('enrollForm');
+    function setAssignments(){
+      const course=courses.find(c=>c.id===Number(form.elements.course.value));
+      const fill=(select,list,allowed,label)=>select.replaceChildren(new Option(label,''),...list.filter(o=>!allowed?.length || allowed.includes(o.id)).map(o=>new Option(o.full_name || o.name,o.id)));
+      fill(form.elements.teacher,users.filter(u=>u.role==='teacher' && u.is_active),course?.teacher_ids,'— не назначен —');
+      fill(form.elements.group,groups.filter(g=>!g.archived),course?.group_ids,'— без группы —');
+    }
+    form.elements.course.onchange=setAssignments;setAssignments();
+  }
+
 }
 
 // ---------- Курсы ----------
@@ -39,12 +50,9 @@ async function openBuilder(id) {
         <br>Изменения сразу видны ученикам. Урок с результатами учеников при удалении уходит в архив, история сохраняется.</div>
       <button id="publishBtn">${c.status === 'published' ? 'Опубликовать новую версию' : 'Опубликовать курс'}</button>
     </div>
-    <form class="card inline-form" id="priceForm">
-      <span class="meta">Стоимость курса, ₽</span>
-      <input name="price" type="number" min="0" step="100" value="${c.price || ''}" style="max-width:160px">
-      <button type="submit" class="small secondary">Сохранить цену</button>
-      <span class="meta">Новая цена действует для новых договоров, заключённые не меняются.</span>
-    </form>
+    <div class="card row"><div><h3>Паспорт курса</h3><p class="meta">${esc(c.direction || 'Направление не указано')} · ${rub(c.price)}</p></div>
+      <button type="button" class="secondary" id="editPlan">${crmCan('courses', true)?'Настроить программу':'Посмотреть программу'}</button></div>
+    <h3 class="sub-h">Модули и уроки</h3>
     ${c.modules.map(m => `
       <div class="module-title">Модуль ${m.order}. ${esc(m.title)}</div>
       <div class="card">
@@ -81,11 +89,7 @@ async function openBuilder(id) {
     toast('Опубликована версия ' + r.version);
     openBuilder(id);
   });
-  document.getElementById('priceForm').onsubmit = safe(async e => {
-    e.preventDefault();
-    await api('admin/courses/' + id, { method: 'PATCH', body: formData(e.target) });
-    toast('Цена сохранена');
-  });
+  document.getElementById('editPlan').onclick = safe(() => editCoursePlan(id));
   document.getElementById('moduleForm').onsubmit = safe(async e => {
     e.preventDefault();
     await api(`admin/courses/${id}/modules`, { method: 'POST', body: formData(e.target) });
@@ -211,7 +215,7 @@ function bindForm(id, path, done, transform = d => d) {
     setupCrm(me);
     setupCrmWorkspace(me);
     if (me.role !== 'employee') setupEmployees();
-    const sections = {overview: loadCrmOverview, courses: loadCourses, clients: loadClients, finance: loadFinance,
+    const sections = {messenger: WorkChat.open, overview: loadCrmOverview, courses: loadCourses, clients: loadClients, finance: loadFinance,
                       enroll: loadEnrollments, staff: loadEmployees, users: loadUsers, groups: loadGroups, audit: loadAudit};
     setupTabs(safe(async tab => {
       document.querySelector('.crm-nav [aria-current]')?.removeAttribute('aria-current');
@@ -220,7 +224,7 @@ function bindForm(id, path, done, transform = d => d) {
       await sections[tab]();
     }));
     const firstTab = configureStaffAccess();
-    bindForm('courseForm', 'admin/courses', async r => { toast('Курс создан'); await loadCourses(); openBuilder(r.id); });
+    document.getElementById('newCourse').onclick = safe(() => editCoursePlan());
     bindForm('enrollForm', 'admin/enrollments', async () => { toast('Ученик зачислен, доступ открыт'); await loadEnrollments(); });
     bindForm('userForm', 'admin/users', async r => { toast('Пользователь создан: ' + r.username); await loadUsers(); });
     bindForm('groupForm', 'admin/groups', async () => { toast('Группа создана'); await loadGroups(); });
