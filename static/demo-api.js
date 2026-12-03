@@ -3,7 +3,7 @@
  * учёт просмотра видео). Данные хранятся в localStorage этого браузера и никуда не отправляются.
  * Это макет для показа, а не рабочая система: настоящая платформа — Django в папке backend. */
 (function () {
-  const DB_KEY = 'tochka-demo-db-v2', SESSION_KEY = 'tochka-demo-session';
+  const DB_KEY = 'tochka-demo-db-v3', SESSION_KEY = 'tochka-demo-session';
   const DEMO_PASSWORD = 'tochka-demo-2026';
   const DEMO_VIDEO = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4';
   const MAX_FILE = 1.5 * 1024 * 1024; // в демо файлы лежат в localStorage, поэтому лимит маленький
@@ -29,7 +29,8 @@
   function seed() {
     const t = Date.now(), until = iso(t + 90 * DAY);
     const db = { seq: {}, users: [], groups: [], courses: [], modules: [], lessons: [], assignments: [],
-      enrollments: [], progress: [], submissions: [], versions: [], attachments: [], reviews: [], audit: [] };
+      enrollments: [], progress: [], submissions: [], versions: [], attachments: [], reviews: [], audit: [],
+      clients: [], organizations: [], promos: [], contracts: [], schedule: [], payments: [], events: [] };
     const add = (table, obj) => { db.seq[table] = (db.seq[table] || 0) + 1; obj.id = db.seq[table]; db[table].push(obj); return obj; };
     const mk = (username, role, first_name, last_name, middle_name = '') => add('users', { username, role, first_name, last_name, middle_name,
       email: '', phone: '', is_active: true, password: DEMO_PASSWORD, last_login: null });
@@ -43,7 +44,7 @@
     const group = add('groups', { name: 'СВ-1', teacher: viktor.id, archived: false });
     const course = add('courses', { direction: 'Сварочное производство', title: 'Сварщик ручной дуговой сварки',
       description: 'Программа профессионального обучения: охрана труда, электротехника, РДС, контроль швов.',
-      access_mode: 'sequential', status: 'published', version: 1, published_at: iso(t), created_at: iso(t - 2000) });
+      price: 32000, access_mode: 'sequential', status: 'published', version: 1, published_at: iso(t), created_at: iso(t - 2000) });
     const m1 = add('modules', { course: course.id, title: 'Безопасность и основы', order: 1 });
     const m2 = add('modules', { course: course.id, title: 'Ручная дуговая сварка', order: 2 });
     const L = (module, order, title, body, video_url = '') => add('lessons', { module, order, title, body, video_url, video_duration: 0, opens_at: null, is_archived: false });
@@ -55,12 +56,12 @@
     A(l1.id, 'Средства индивидуальной защиты', 'Перечислите СИЗ сварщика и объясните, от чего защищает каждое. Можно приложить фото своей экипировки.', 7);
     A(l3.id, 'Положения швов', 'Опишите четыре положения шва и объясните, почему потолочный сложнее.', 21);
     A(l4.id, 'Подбор электрода', 'Подберите марку и диаметр электрода для стали 3 мм. Обоснуйте.', 28);
-    add('courses', { direction: 'Сварочное производство', title: 'Полуавтоматическая сварка MIG/MAG', description: 'Черновик курса',
+    add('courses', { direction: 'Сварочное производство', title: 'Полуавтоматическая сварка MIG/MAG', description: 'Черновик курса', price: 28000,
       access_mode: 'all', status: 'draft', version: 0, published_at: null, created_at: iso(t - 1000) });
     for (const st of [ivan, anna]) add('enrollments', { student: st.id, course: course.id, group: group.id, teacher: null, status: 'active', access_from: iso(t), access_until: until, course_version: 1, created_at: iso(t) });
     // Олег учится у другого преподавателя: Виктор не должен видеть его работы
     add('enrollments', { student: oleg.id, course: course.id, group: null, teacher: dmitry.id, status: 'active', access_from: iso(t), access_until: until, course_version: 1, created_at: iso(t + 1) });
-    void admin;
+    seedCrm(db, add, admin, course, ivan, anna, oleg);
     return db;
   }
 
@@ -188,7 +189,7 @@
         return item;
       }),
     }));
-    return { id: c.id, title: c.title, direction: c.direction, description: c.description, access_mode: c.access_mode,
+    return { id: c.id, title: c.title, direction: c.direction, description: c.description, price: c.price || 0, access_mode: c.access_mode,
       access_mode_label: ACCESS[c.access_mode], status: c.status, status_label: CSTATUS[c.status], version: c.version,
       published_at: c.published_at, modules };
   }
@@ -251,6 +252,12 @@
     if (String(p).length < 8) errs.push('Введённый пароль слишком короткий. Он должен содержать как минимум 8 символов.');
     if (/^\d+$/.test(p)) errs.push('Введённый пароль состоит только из цифр.');
     if (errs.length) throw invalid({ password: errs });
+  }
+  function parsePrice(d) {
+    const v = Math.round(parseFloat(String(d.price || 0).replace(/\s/g, '').replace(',', '.')) * 100) / 100;
+    if (isNaN(v)) throw invalid({ price: 'Введите стоимость числом' });
+    if (v < 0) throw invalid({ price: 'Стоимость не может быть отрицательной' });
+    return v;
   }
   const requireRoles = (u, ...roles) => { if (!roles.includes(u.role)) throw denied(); };
   const requireManager = u => requireRoles(u, 'admin', 'superadmin');
@@ -345,7 +352,7 @@
   route('GET', 'admin/courses', me => {
     requireManager(me);
     return db.courses.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).map(c => ({ id: c.id, title: c.title, direction: c.direction,
-      status: c.status, status_label: CSTATUS[c.status], version: c.version, access_mode_label: ACCESS[c.access_mode],
+      status: c.status, status_label: CSTATUS[c.status], version: c.version, price: c.price || 0, access_mode_label: ACCESS[c.access_mode],
       lessons: courseLessons(c).length, students: where('enrollments', e => e.course === c.id).length }));
   });
   route('POST', 'admin/courses', (me, d) => {
@@ -353,7 +360,7 @@
     const mode = d.access_mode || 'all';
     if (!ACCESS[mode]) throw invalid({ access_mode: 'Неизвестный режим' });
     const c = insert('courses', { title: field(d, 'title'), direction: field(d, 'direction', false), description: field(d, 'description', false),
-      access_mode: mode, status: 'draft', version: 0, published_at: null, created_at: iso(now()) });
+      price: parsePrice(d), access_mode: mode, status: 'draft', version: 0, published_at: null, created_at: iso(now()) });
     audit(me, 'course.create', 'Course', c.id);
     return [201, courseTree(c)];
   });
@@ -362,8 +369,9 @@
     requireManager(me);
     const c = get('courses', id); if (!c) throw notFound();
     for (const f of ['title', 'direction', 'description']) if (f in d) c[f] = String(d[f]).trim();
+    if ('price' in d) c.price = parsePrice(d);
     if ('access_mode' in d) { if (!ACCESS[d.access_mode]) throw invalid({ access_mode: 'Неизвестный режим' }); c.access_mode = d.access_mode; }
-    audit(me, 'course.update', 'Course', c.id);
+    audit(me, 'course.update', 'Course', c.id, 'price' in d ? { price: String(c.price) } : {});
     return courseTree(c);
   });
   route('POST', 'admin/courses/:id/publish', (me, d, q, id) => {
@@ -595,6 +603,428 @@
       return { enrollment_id: e.id, student: person(st.id), course: c.title, group: g ? g.name : null, last_login: st.last_login,
         progress: studentProgress(st.id, c), watched_minutes: Math.round(watched / 60), overdue, status_label: ESTATUS[e.status] };
     });
+  });
+
+  // ---------- CRM (повторяет backend/crm/views.py) ----------
+  // Даты договоров и платежей — календарные дни (ГГГГ-ММ-ДД) по местному времени
+  function ymd(d) { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; }
+  function seedCrm(db, add, admin, course, ivan, anna, oleg) {
+    const t = Date.now(), DAYMS = 86400000, day = n => ymd(t + n * DAYMS), ts = iso(t);
+    const org = add('organizations', { name: 'ООО «СеверСтройМонтаж»', inn: '7802345678', kpp: '780201001',
+      contact_name: 'Сергей Волков, начальник участка', phone: '+7 812 555-20-10', email: 'hr@ssm.example' });
+    const start10 = add('promos', { code: 'СТАРТ10', percent: 10, amount: null, valid_until: `${new Date().getFullYear()}-12-31`, max_uses: null, is_active: true });
+    add('promos', { code: 'ДРУГ3000', percent: null, amount: 3000, valid_until: null, max_uses: null, is_active: true });
+    const client = (user, last_name, first_name, phone, source, status, kw = {}) => add('clients', Object.assign({ user, last_name, first_name,
+      middle_name: '', phone, email: '', birth_date: null, snils: '', education: '', workplace: '', organization: null, status, source,
+      manager: admin.id, consent_pd_at: ts, consent_ads: false, notes: '', created_at: ts, updated_at: ts }, kw));
+    const contract = (cl, parts, first, promo, organization) => {
+      const discount = promo ? Math.round(course.price * promo.percent) / 100 : 0, total = course.price - discount;
+      const enr = db.enrollments.find(e => e.student === cl.user && e.course === course.id);
+      const k = add('contracts', { number: '', client: cl.id, course: course.id, payer: organization ? 'organization' : 'client',
+        organization: organization ? organization.id : null, signed_at: day(first), price: course.price, discount, promo: promo ? promo.id : null,
+        total, status: 'active', enrollment: enr ? enr.id : null, comment: '', created_at: ts });
+      k.number = `ТР-${k.signed_at.slice(0, 4)}-${String(k.id).padStart(5, '0')}`;
+      for (let i = 0; i < parts; i++) add('schedule', { contract: k.id, due_date: day(first + 30 * i), amount: total / parts });
+      return k;
+    };
+    const pay = (k, amount, method, n, extra = {}) => add('payments', Object.assign({ contract: k.id, kind: 'payment', amount, method,
+      paid_at: day(n), external_id: null, comment: '', created_by: admin.id, created_at: ts }, extra));
+    const note = (cl, text, kind = 'system') => add('events', { client: cl.id, kind, text, author: admin.id, created_at: ts });
+
+    const c1 = client(ivan.id, 'Петров', 'Иван', '+7 921 100-11-22', 'site', 'studying', { email: 'ivan@example.com', education: 'spo', workplace: 'ИП Петров, монтажник' });
+    pay(contract(c1, 1, -20), 32000, 'online', -20, { external_id: 'demo-online-0001' });
+    note(c1, 'Заявка с сайта, оплатил онлайн, зачислен в группу СВ-1');
+    const c2 = client(anna.id, 'Петрова', 'Анна', '+7 921 200-33-44', 'referral', 'studying', { education: 'higher' });
+    pay(contract(c2, 3, -40, start10), 9600, 'card', -40);
+    note(c2, 'Рассрочка на 3 платежа по промокоду СТАРТ10. Второй платёж просрочен — напомнить.', 'note');
+    const c3 = client(oleg.id, 'Морозов', 'Олег', '+7 911 300-55-66', 'employer', 'studying', { organization: org.id, workplace: 'ООО «СеверСтройМонтаж», сварщик 3 разряда' });
+    pay(contract(c3, 2, -15, null, org), 16000, 'invoice', -14, { comment: 'Платёжное поручение № 418' });
+    note(c3, 'Обучение оплачивает работодатель двумя частями по счёту');
+    note(client(null, 'Сидоров', 'Алексей', '+7 999 400-77-88', 'site', 'new'), 'Заявка с сайта: интересует полуавтоматическая сварка MIG/MAG, удобно вечером');
+    note(client(null, 'Кузнецова', 'Елена', '+7 999 500-12-34', 'phone', 'in_work', { email: 'elena.k@example.com' }), 'Консультация по программе РДС. Попросила договор на почту, перезвонить в пятницу', 'call');
+    note(client(null, 'Никитин', 'Павел', '+7 999 600-98-76', 'other', 'lost'), 'Отказ: выбрал обучение ближе к дому', 'call');
+  }
+
+  const CL_STATUS = { new: 'Новая заявка', in_work: 'Консультация', contract: 'Договор заключён', studying: 'Обучается', finished: 'Завершил обучение', lost: 'Отказ' };
+  const CL_SOURCE = { site: 'Сайт kursy-spb.com', phone: 'Звонок', referral: 'Рекомендация', employer: 'От работодателя', other: 'Другое' };
+  const CL_EDU = { '': 'Не указано', school: 'Среднее общее', spo: 'Среднее профессиональное', higher: 'Высшее', student: 'Получает СПО или высшее' };
+  const K_STATUS = { draft: 'Черновик', active: 'Действует', done: 'Исполнен', terminated: 'Расторгнут' };
+  const K_PAYER = { client: 'Сам клиент', organization: 'Организация' };
+  const P_KIND = { payment: 'Оплата', refund: 'Возврат' };
+  const P_METHOD = { online: 'Онлайн-оплата', card: 'Картой в центре', invoice: 'По счёту (безналичный)', cash: 'Наличными' };
+  const EV_KIND = { note: 'Заметка', call: 'Звонок', meeting: 'Встреча', message: 'Письмо или сообщение', system: 'Событие' };
+  const cents = x => Math.round((Number(x) || 0) * 100);
+  const r2 = x => Math.round((Number(x) || 0) * 100) / 100;
+  const rubTxt = v => r2(v).toLocaleString('ru-RU', { maximumFractionDigits: 2 }).replace(/ /g, ' ') + ' ₽';
+  const clName = c => [c.last_name, c.first_name, c.middle_name].filter(Boolean).join(' ');
+  const todayStr = () => ymd(Date.now());
+  function addMonths(s, n) {
+    const [y, m, d] = s.split('-').map(Number), base = new Date(y, m - 1 + n, 1);
+    const last = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
+    return ymd(new Date(base.getFullYear(), base.getMonth(), Math.min(d, last)));
+  }
+  function parseMoney(d, name, required = true, allowZero = false) {
+    const raw = d[name];
+    if (raw === undefined || raw === null || raw === '') { if (required) throw invalid({ [name]: 'Обязательное поле' }); return null; }
+    const v = r2(parseFloat(String(raw).replace(/\s/g, '').replace(',', '.')));
+    if (isNaN(v)) throw invalid({ [name]: 'Введите сумму числом' });
+    if (v < 0 || (v === 0 && !allowZero)) throw invalid({ [name]: 'Сумма должна быть больше нуля' });
+    return v;
+  }
+  function parseDay(d, name, def = null) {
+    if (!d[name]) return def;
+    const v = String(d[name]).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw invalid({ [name]: 'Дата в формате ГГГГ-ММ-ДД' });
+    return v;
+  }
+  const crmEvent = (clientId, text, me, kind = 'system') => insert('events', { client: clientId, kind, text, author: me ? me.id : null, created_at: iso(now()) });
+
+  function contractMoney(k, today = todayStr()) {
+    const pays = where('payments', p => p.contract === k.id);
+    const paidC = pays.reduce((s, p) => s + (p.kind === 'payment' ? cents(p.amount) : -cents(p.amount)), 0);
+    const refC = pays.filter(p => p.kind === 'refund').reduce((s, p) => s + cents(p.amount), 0);
+    const sched = where('schedule', s => s.contract === k.id).sort((a, b) => a.due_date.localeCompare(b.due_date) || a.id - b.id);
+    let cum = 0, next = null, overdueSince = null;
+    const schedule = sched.map(s => {
+      cum += cents(s.amount);
+      const covered = paidC >= cum;
+      if (!covered) {
+        if (!next) next = { due_date: s.due_date, amount: Math.min(cents(s.amount), cum - paidC) / 100 };
+        if (s.due_date < today && !overdueSince) overdueSince = s.due_date;
+      }
+      return { due_date: s.due_date, amount: r2(s.amount), paid: covered, overdue: !covered && s.due_date < today };
+    });
+    const dueNow = sched.filter(s => s.due_date < today).reduce((x, s) => x + cents(s.amount), 0);
+    const closed = k.status === 'terminated' || k.status === 'draft';
+    const debtC = closed ? 0 : Math.max(0, Math.min(dueNow, cents(k.total)) - paidC);
+    const st = k.total && paidC >= cents(k.total) ? ['paid', 'Оплачен'] : paidC > 0 ? ['partial', 'Оплачен частично'] : ['unpaid', 'Не оплачен'];
+    return { paid: paidC / 100, refunded: refC / 100, remaining: Math.max(0, cents(k.total) - paidC) / 100, debt: debtC / 100,
+      overdue_since: debtC && overdueSince ? overdueSince : null, next_payment: closed ? null : next,
+      payment_status: st[0], payment_status_label: st[1], schedule };
+  }
+  function paymentJson(p, withContract = true) {
+    const data = { id: p.id, kind: p.kind, kind_label: P_KIND[p.kind], amount: r2(p.amount), method: p.method, method_label: P_METHOD[p.method],
+      paid_at: p.paid_at, external_id: p.external_id, comment: p.comment, created_by: person(p.created_by) };
+    if (withContract) {
+      const k = get('contracts', p.contract), cl = get('clients', k.client), org = k.organization ? get('organizations', k.organization) : null;
+      data.contract = { id: k.id, number: k.number, course: get('courses', k.course).title };
+      data.client = { id: cl.id, name: clName(cl) };
+      data.payer = org ? org.name : clName(cl);
+    }
+    return data;
+  }
+  const paymentsOf = kId => where('payments', p => p.contract === kId).sort((a, b) => b.paid_at.localeCompare(a.paid_at) || b.id - a.id);
+  function contractJson(k, withPayments = true) {
+    const cl = get('clients', k.client), org = k.organization ? get('organizations', k.organization) : null, promo = k.promo ? get('promos', k.promo) : null;
+    const data = Object.assign({ id: k.id, number: k.number, signed_at: k.signed_at, client: { id: cl.id, name: clName(cl) },
+      course: { id: k.course, title: get('courses', k.course).title }, payer: k.payer, payer_label: K_PAYER[k.payer],
+      organization: org ? { id: org.id, name: org.name } : null, price: r2(k.price), discount: r2(k.discount), promo: promo ? promo.code : null,
+      total: r2(k.total), status: k.status, status_label: K_STATUS[k.status], enrollment_id: k.enrollment, comment: k.comment }, contractMoney(k));
+    if (withPayments) data.payments = paymentsOf(k.id).map(p => paymentJson(p, false));
+    return data;
+  }
+  const clientContracts = cl => where('contracts', k => k.client === cl.id).sort((a, b) => b.signed_at.localeCompare(a.signed_at) || b.id - a.id);
+  function clientShort(cl) {
+    const ks = clientContracts(cl), ms = ks.map(k => contractMoney(k)), org = cl.organization ? get('organizations', cl.organization) : null;
+    return { id: cl.id, full_name: clName(cl), phone: cl.phone, email: cl.email, status: cl.status, status_label: CL_STATUS[cl.status],
+      source: cl.source, source_label: CL_SOURCE[cl.source], organization: org ? { id: org.id, name: org.name } : null,
+      manager: person(cl.manager), has_account: !!cl.user, courses: ks.map(k => get('courses', k.course).title), created_at: cl.created_at,
+      contracts: ks.length, total: r2(ks.filter(k => k.status !== 'terminated').reduce((s, k) => s + k.total, 0)),
+      paid: r2(ms.reduce((s, m) => s + m.paid, 0)), debt: r2(ms.reduce((s, m) => s + m.debt, 0)) };
+  }
+  function clientFull(cl) {
+    const data = clientShort(cl), u = cl.user ? get('users', cl.user) : null;
+    Object.assign(data, { last_name: cl.last_name, first_name: cl.first_name, middle_name: cl.middle_name, birth_date: cl.birth_date,
+      snils: cl.snils, education: cl.education, education_label: CL_EDU[cl.education], workplace: cl.workplace, consent_pd_at: cl.consent_pd_at,
+      consent_ads: cl.consent_ads, notes: cl.notes, updated_at: cl.updated_at,
+      account: u ? { id: u.id, username: u.username, is_active: u.is_active, last_login: u.last_login } : null,
+      contracts: clientContracts(cl).map(k => contractJson(k)),
+      events: where('events', e => e.client === cl.id).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id).slice(0, 100)
+        .map(e => ({ id: e.id, kind: e.kind, kind_label: EV_KIND[e.kind], text: e.text, author: person(e.author), created_at: e.created_at })),
+      learning: u ? where('enrollments', e => e.student === u.id).map(e => ({ enrollment_id: e.id, course: get('courses', e.course).title,
+        status_label: ESTATUS[e.status], teacher: person(effectiveTeacher(e)), access_until: e.access_until,
+        progress: studentProgress(u.id, get('courses', e.course)) })) : [] });
+    return data;
+  }
+  function advanceStatus(cl, st) {
+    const order = ['new', 'in_work', 'contract', 'studying'];
+    if (order.slice(0, order.indexOf(st)).includes(cl.status)) cl.status = st;
+  }
+  function applyClientFields(cl, d) {
+    for (const f of ['last_name', 'first_name', 'middle_name', 'phone', 'email', 'workplace', 'notes']) if (f in d) cl[f] = String(d[f] || '').trim();
+    if ('snils' in d) {
+      const g = String(d.snils || '').replace(/\D/g, '');
+      if (g && g.length !== 11) throw invalid({ snils: 'СНИЛС — 11 цифр' });
+      cl.snils = g ? `${g.slice(0, 3)}-${g.slice(3, 6)}-${g.slice(6, 9)} ${g.slice(9)}` : '';
+    }
+    if ('birth_date' in d) {
+      cl.birth_date = parseDay(d, 'birth_date');
+      if (cl.birth_date && cl.birth_date > addMonths(todayStr(), -18 * 12)) throw invalid({ birth_date: 'Обучение только для взрослых: клиенту должно быть 18 лет' });
+    }
+    for (const [f, map] of [['status', CL_STATUS], ['source', CL_SOURCE], ['education', CL_EDU]]) if (f in d) {
+      if (!(d[f] in map)) throw invalid({ [f]: 'Неизвестное значение' });
+      cl[f] = d[f];
+    }
+    if ('organization' in d) { if (d.organization && !get('organizations', d.organization)) throw notFound(); cl.organization = d.organization ? Number(d.organization) : null; }
+    if ('manager' in d) {
+      if (d.manager) { const m = get('users', d.manager); if (!m || !isManager(m)) throw notFound(); cl.manager = m.id; } else cl.manager = null;
+    }
+    if ('consent_ads' in d) cl.consent_ads = !!d.consent_ads;
+    if (d.consent_pd && !cl.consent_pd_at) cl.consent_pd_at = iso(now());
+    if (!cl.last_name || !cl.first_name) throw invalid({ last_name: 'Укажите фамилию и имя' });
+    if (!cl.phone && !cl.email) throw invalid({ phone: 'Нужен телефон или e-mail, иначе с клиентом не связаться' });
+  }
+  const getClient = id => { const c = get('clients', id); if (!c) throw notFound(); return c; };
+  const getContract = id => { const k = get('contracts', id); if (!k) throw notFound(); return k; };
+
+  route('GET', 'crm/clients', (me, d, q) => {
+    requireManager(me);
+    let list = db.clients.slice().sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+    const s = (q.get('q') || '').trim().toLowerCase();
+    if (s) list = list.filter(c => [c.last_name, c.first_name, c.phone, c.email].some(v => (v || '').toLowerCase().includes(s))
+      || [c.organization, ...clientContracts(c).map(k => k.organization)].some(o => o && get('organizations', o).name.toLowerCase().includes(s)));
+    if (q.get('status')) list = list.filter(c => c.status === q.get('status'));
+    if (q.get('manager')) list = list.filter(c => String(c.manager) === q.get('manager'));
+    let rows = list.map(clientShort);
+    if (q.get('debt')) rows = rows.filter(r => r.debt > 0);
+    return rows;
+  });
+  route('POST', 'crm/clients', (me, d) => {
+    requireManager(me);
+    const cl = { user: null, last_name: '', first_name: '', middle_name: '', phone: '', email: '', birth_date: null, snils: '', education: '',
+      workplace: '', organization: null, status: 'new', source: 'other', manager: me.id, consent_pd_at: null, consent_ads: false, notes: '',
+      created_at: iso(now()), updated_at: iso(now()) };
+    applyClientFields(cl, d);
+    insert('clients', cl);
+    crmEvent(cl.id, `Клиент добавлен: ${CL_SOURCE[cl.source].toLowerCase()}`, me);
+    audit(me, 'client.create', 'Client', cl.id);
+    return [201, clientFull(cl)];
+  });
+  route('GET', 'crm/clients/:id', (me, d, q, id) => { requireManager(me); return clientFull(getClient(id)); });
+  route('PATCH', 'crm/clients/:id', (me, d, q, id) => {
+    requireManager(me);
+    const cl = getClient(id), old = cl.status, backup = JSON.stringify(cl);
+    try { applyClientFields(cl, d); } catch (e) { Object.assign(cl, JSON.parse(backup)); throw e; }
+    cl.updated_at = iso(now());
+    if (cl.user) { const u = get('users', cl.user); Object.assign(u, { last_name: cl.last_name, first_name: cl.first_name, middle_name: cl.middle_name, phone: cl.phone, email: cl.email }); }
+    if (old !== cl.status) crmEvent(cl.id, `Статус: ${CL_STATUS[old]} → ${CL_STATUS[cl.status]}`, me);
+    audit(me, 'client.update', 'Client', cl.id, { fields: Object.keys(d).filter(k => k !== 'consent_pd').sort() });
+    return clientFull(cl);
+  });
+  route('POST', 'crm/clients/:id/account', (me, d, q, id) => {
+    requireManager(me);
+    const cl = getClient(id);
+    if (cl.user) throw invalid({ detail: 'У клиента уже есть учётная запись' });
+    const username = field(d, 'username').toLowerCase(), password = field(d, 'password');
+    checkPassword(password);
+    if (db.users.some(u => u.username === username)) throw invalid({ username: 'Такой логин уже есть' });
+    const u = insert('users', { username, role: 'student', first_name: cl.first_name, last_name: cl.last_name, middle_name: cl.middle_name,
+      email: cl.email, phone: cl.phone, is_active: true, password, last_login: null });
+    cl.user = u.id;
+    crmEvent(cl.id, `Создана учётная запись ученика: ${u.username}`, me);
+    audit(me, 'client.account', 'Client', cl.id, { user: u.id });
+    return [201, clientFull(cl)];
+  });
+  route('POST', 'crm/clients/:id/events', (me, d, q, id) => {
+    requireManager(me);
+    const cl = getClient(id), kind = d.kind || 'note';
+    if (!EV_KIND[kind] || kind === 'system') throw invalid({ kind: 'Неизвестный тип' });
+    crmEvent(cl.id, field(d, 'text'), me, kind);
+    return [201, clientFull(cl)];
+  });
+
+  const orgJson = o => ({ id: o.id, name: o.name, inn: o.inn, kpp: o.kpp, contact_name: o.contact_name, phone: o.phone, email: o.email,
+    employees: where('clients', c => c.organization === o.id).length, contracts: where('contracts', k => k.organization === o.id).length });
+  route('GET', 'crm/organizations', me => { requireManager(me); return db.organizations.slice().sort((a, b) => a.name.localeCompare(b.name, 'ru')).map(orgJson); });
+  route('POST', 'crm/organizations', (me, d) => {
+    requireManager(me);
+    const inn = String(d.inn || '').replace(/\D/g, '');
+    if (inn && ![10, 12].includes(inn.length)) throw invalid({ inn: 'ИНН — 10 цифр у организации или 12 у ИП' });
+    const o = insert('organizations', { name: field(d, 'name'), inn, kpp: String(d.kpp || '').replace(/\D/g, '').slice(0, 9),
+      contact_name: field(d, 'contact_name', false), phone: field(d, 'phone', false), email: field(d, 'email', false) });
+    audit(me, 'organization.create', 'Organization', o.id);
+    return [201, orgJson(o)];
+  });
+
+  const promoJson = p => ({ id: p.id, code: p.code, percent: p.percent, amount: p.amount ? r2(p.amount) : null, valid_until: p.valid_until,
+    max_uses: p.max_uses, uses: where('contracts', k => k.promo === p.id).length, is_active: p.is_active });
+  route('GET', 'crm/promocodes', me => { requireManager(me); return db.promos.slice().sort((a, b) => b.is_active - a.is_active || a.code.localeCompare(b.code, 'ru')).map(promoJson); });
+  route('POST', 'crm/promocodes', (me, d) => {
+    requireManager(me);
+    const code = field(d, 'code').toUpperCase().replace(/\s/g, '');
+    const percent = d.percent ? parseInt(d.percent, 10) : null, amount = parseMoney(d, 'amount', false);
+    if ((percent === null) === (amount === null)) throw invalid({ percent: 'Укажите скидку в процентах или в рублях (что-то одно)' });
+    if (percent !== null && !(percent >= 1 && percent <= 100)) throw invalid({ percent: 'Скидка от 1 до 100 %' });
+    if (db.promos.some(p => p.code === code)) throw invalid({ code: 'Такой промокод уже есть' });
+    const p = insert('promos', { code, percent, amount, valid_until: parseDay(d, 'valid_until'), max_uses: d.max_uses ? parseInt(d.max_uses, 10) : null, is_active: true });
+    audit(me, 'promo.create', 'PromoCode', p.id, { code });
+    return [201, promoJson(p)];
+  });
+  route('PATCH', 'crm/promocodes/:id', (me, d, q, id) => {
+    requireManager(me);
+    const p = get('promos', id); if (!p) throw notFound();
+    if ('is_active' in d) p.is_active = !!d.is_active;
+    audit(me, 'promo.update', 'PromoCode', p.id, { is_active: p.is_active });
+    return promoJson(p);
+  });
+  function findPromo(code, day) {
+    const p = db.promos.find(x => x.code === String(code).trim().toUpperCase());
+    if (!p || !p.is_active) throw invalid({ promo: 'Промокод не найден или отключён' });
+    if (p.valid_until && p.valid_until < day) throw invalid({ promo: 'Срок действия промокода истёк' });
+    if (p.max_uses !== null && where('contracts', k => k.promo === p.id).length >= p.max_uses) throw invalid({ promo: 'Промокод уже использован максимальное число раз' });
+    return p;
+  }
+
+  route('POST', 'crm/contracts', (me, d) => {
+    requireManager(me);
+    const cl = getClient(d.client), course = get('courses', d.course); if (!course) throw notFound();
+    const signed = parseDay(d, 'signed_at', todayStr()), payer = d.payer || 'client';
+    if (!K_PAYER[payer]) throw invalid({ payer: 'Неизвестный плательщик' });
+    let org = null;
+    if (payer === 'organization') {
+      if (!d.organization) throw invalid({ organization: 'Выберите организацию-плательщика' });
+      org = get('organizations', d.organization); if (!org) throw notFound();
+    }
+    const price = course.price || 0;
+    if (!price) throw invalid({ course: 'У курса не указана стоимость. Укажите её в конструкторе курса.' });
+    const promo = d.promo ? findPromo(d.promo, signed) : null;
+    const discount = promo ? (promo.percent ? r2(price * promo.percent / 100) : Math.min(price, promo.amount)) : (parseMoney(d, 'discount', false, true) || 0);
+    if (discount > price) throw invalid({ discount: 'Скидка больше цены курса' });
+    const total = r2(price - discount), parts = parseInt(d.installments || 1, 10);
+    if (!(parts >= 1 && parts <= 12)) throw invalid({ installments: 'Рассрочка от 1 до 12 платежей' });
+    const firstDue = parseDay(d, 'first_due', signed);
+    const k = insert('contracts', { number: '', client: cl.id, course: course.id, payer, organization: org ? org.id : null, signed_at: signed,
+      price, discount, promo: promo ? promo.id : null, total, status: 'active', enrollment: null, comment: field(d, 'comment', false), created_at: iso(now()) });
+    k.number = `ТР-${signed.slice(0, 4)}-${String(k.id).padStart(5, '0')}`;
+    const part = Math.floor(cents(total) / parts);
+    for (let i = 0; i < parts; i++) insert('schedule', { contract: k.id, due_date: addMonths(firstDue, i), amount: (i === parts - 1 ? cents(total) - part * (parts - 1) : part) / 100 });
+    advanceStatus(cl, 'contract');
+    const plan = parts === 1 ? 'полная оплата' : parts < 5 ? `рассрочка на ${parts} платежа` : `рассрочка на ${parts} платежей`;
+    crmEvent(cl.id, `Договор ${k.number}: «${course.title}», ${rubTxt(total)}, ${plan}`, me);
+    audit(me, 'contract.create', 'Contract', k.id, { client: cl.id, course: course.id, total: String(total) });
+    return [201, contractJson(k)];
+  });
+  route('PATCH', 'crm/contracts/:id', (me, d, q, id) => {
+    requireManager(me);
+    const k = getContract(id);
+    if ('status' in d) {
+      if (!K_STATUS[d.status]) throw invalid({ status: 'Неизвестный статус' });
+      if (d.status !== k.status) crmEvent(k.client, `Договор ${k.number}: ${K_STATUS[k.status].toLowerCase()} → ${K_STATUS[d.status].toLowerCase()}`, me);
+      k.status = d.status;
+    }
+    if ('comment' in d) k.comment = String(d.comment).trim();
+    audit(me, 'contract.update', 'Contract', k.id, { status: k.status });
+    return contractJson(k);
+  });
+  route('POST', 'crm/contracts/:id/payments', (me, d, q, id) => {
+    requireManager(me);
+    const k = getContract(id), ext = String(d.external_id || '').trim() || null;
+    if (ext) {
+      const dup = db.payments.find(p => p.external_id === ext);
+      if (dup) {
+        if (dup.contract !== k.id) throw invalid({ external_id: 'Операция с этим номером уже записана по другому договору' });
+        return { duplicate: true, payment: paymentJson(dup), contract: contractJson(k) };
+      }
+    }
+    const kind = d.kind || 'payment', method = d.method || 'card';
+    if (!P_KIND[kind]) throw invalid({ kind: 'Неизвестный вид' });
+    if (!P_METHOD[method]) throw invalid({ method: 'Неизвестный способ оплаты' });
+    if (k.status === 'draft') throw invalid({ detail: 'Договор ещё черновик: сначала переведите его в «Действует»' });
+    const amount = parseMoney(d, 'amount'), paid = contractMoney(k).paid;
+    if (kind === 'payment' && cents(amount) > cents(k.total) - cents(paid)) throw invalid({ amount: `Больше остатка по договору (${(r2(k.total - paid)).toFixed(2)} ₽)` });
+    if (kind === 'refund' && cents(amount) > cents(paid)) throw invalid({ amount: `Вернуть можно не больше оплаченного (${paid.toFixed(2)} ₽)` });
+    if (kind === 'refund' && !String(d.comment || '').trim()) throw invalid({ comment: 'Укажите причину возврата' });
+    const p = insert('payments', { contract: k.id, kind, amount, method, paid_at: parseDay(d, 'paid_at', todayStr()), external_id: ext,
+      comment: field(d, 'comment', false), created_by: me.id, created_at: iso(now()) });
+    crmEvent(k.client, `${kind === 'payment' ? 'Оплата' : 'Возврат'} ${rubTxt(amount)} по договору ${k.number}, ${P_METHOD[method].toLowerCase()}`, me);
+    audit(me, 'payment.' + kind, 'Payment', p.id, { contract: k.id, amount: String(amount) });
+    return [201, { duplicate: false, payment: paymentJson(p), contract: contractJson(k) }];
+  });
+  route('POST', 'crm/contracts/:id/enroll', (me, d, q, id) => {
+    requireManager(me);
+    const k = getContract(id), cl = get('clients', k.client);
+    if (k.enrollment) throw invalid({ detail: 'По этому договору ученик уже зачислен' });
+    if (k.status !== 'active') throw invalid({ detail: 'Зачислить можно только по действующему договору' });
+    if (!cl.user) throw invalid({ detail: 'Сначала создайте клиенту учётную запись ученика' });
+    const unpaid = contractMoney(k).paid <= 0;
+    if (unpaid && !d.force) throw invalid({ detail: 'По договору нет оплаты. Зачисление без оплаты нужно подтвердить.', need_confirm: true });
+    let teacher = null, group = null;
+    if (d.teacher) { const t = get('users', d.teacher); if (!t || t.role !== 'teacher') throw notFound(); teacher = t.id; }
+    if (d.group) { const g = get('groups', d.group); if (!g) throw notFound(); group = g.id; }
+    if (db.enrollments.some(e => e.student === cl.user && e.course === k.course)) throw invalid({ detail: 'Ученик уже зачислен на этот курс' });
+    const days = parseInt(d.days || 0, 10) || 0, t = now(), course = get('courses', k.course);
+    const e = insert('enrollments', { student: cl.user, course: k.course, teacher, group, status: 'active', access_from: iso(t),
+      access_until: days ? iso(t.getTime() + days * DAY) : null, course_version: course.version, created_at: iso(t) });
+    k.enrollment = e.id;
+    advanceStatus(cl, 'studying');
+    crmEvent(cl.id, `Зачислен на «${course.title}»` + (unpaid ? ' без оплаты, по решению сотрудника' : ''), me);
+    audit(me, 'contract.enroll', 'Contract', k.id, { enrollment: e.id, forced: !!d.force });
+    return [201, contractJson(k)];
+  });
+
+  function paymentsFiltered(q) {
+    return db.payments.filter(p => (!q.get('from') || p.paid_at >= q.get('from')) && (!q.get('to') || p.paid_at <= q.get('to'))
+      && (!q.get('kind') || p.kind === q.get('kind')) && (!q.get('method') || p.method === q.get('method')))
+      .sort((a, b) => b.paid_at.localeCompare(a.paid_at) || b.id - a.id);
+  }
+  route('GET', 'crm/payments', (me, d, q) => {
+    requireManager(me);
+    const rows = paymentsFiltered(q).slice(0, 500).map(p => paymentJson(p));
+    const income = r2(rows.filter(r => r.kind === 'payment').reduce((s, r) => s + r.amount, 0));
+    const refunds = r2(rows.filter(r => r.kind === 'refund').reduce((s, r) => s + r.amount, 0));
+    return { rows, income, refunds, net: r2(income - refunds) };
+  });
+  route('GET', 'crm/summary', me => {
+    requireManager(me);
+    const today = todayStr(), monthStart = today.slice(0, 8) + '01';
+    const in30 = ymd(Date.now() + 30 * DAY);
+    const month = db.payments.filter(p => p.paid_at >= monthStart && p.paid_at <= today);
+    const income = r2(month.filter(p => p.kind === 'payment').reduce((s, p) => s + p.amount, 0));
+    const refunds = r2(month.filter(p => p.kind === 'refund').reduce((s, p) => s + p.amount, 0));
+    const debtors = [], byCourse = {};
+    let expected = 0;
+    for (const k of db.contracts) {
+      const m = contractMoney(k, today), cl = get('clients', k.client), course = get('courses', k.course), org = k.organization ? get('organizations', k.organization) : null;
+      if (k.status !== 'terminated') {
+        const row = byCourse[k.course] = byCourse[k.course] || { course: course.title, contracts: 0, total: 0, paid: 0, debt: 0 };
+        row.contracts++; row.total = r2(row.total + k.total); row.paid = r2(row.paid + m.paid); row.debt = r2(row.debt + m.debt);
+      }
+      if (m.debt > 0) debtors.push({ client: { id: cl.id, name: clName(cl), phone: cl.phone }, contract: { id: k.id, number: k.number, course: course.title },
+        payer: org ? org.name : 'сам клиент', debt: m.debt, overdue_since: m.overdue_since });
+      if (k.status === 'active') for (const s of m.schedule) if (!s.paid && s.due_date >= today && s.due_date <= in30) expected += s.amount;
+    }
+    debtors.sort((a, b) => (a.overdue_since || '').localeCompare(b.overdue_since || ''));
+    return { month: { from: monthStart, income, refunds, net: r2(income - refunds) }, debt_total: r2(debtors.reduce((s, x) => s + x.debt, 0)), debtors,
+      expected_30d: r2(expected), by_course: Object.values(byCourse).sort((a, b) => b.total - a.total),
+      clients_by_status: Object.entries(CL_STATUS).map(([status, label]) => ({ status, label, count: where('clients', c => c.status === status).length })) };
+  });
+  route('GET', 'crm/export', (me, d, q) => {
+    requireManager(me);
+    const kind = q.get('kind');
+    let columns, rows;
+    if (kind === 'clients') {
+      if (me.role !== 'superadmin') throw denied('Клиентскую базу выгружает только суперадминистратор');
+      columns = ['ФИО', 'Телефон', 'E-mail', 'Статус', 'Источник', 'Организация', 'Договоров', 'К оплате', 'Оплачено', 'Долг', 'Создан'];
+      rows = db.clients.map(clientShort).map(r => [r.full_name, r.phone, r.email, r.status_label, r.source_label, r.organization ? r.organization.name : '',
+        r.contracts, r.total, r.paid, r.debt, (r.created_at || '').slice(0, 10)]);
+    } else if (kind === 'payments') {
+      columns = ['Дата', 'Вид', 'Сумма', 'Способ', 'Клиент', 'Плательщик', 'Договор', 'Курс', 'Номер операции', 'Комментарий'];
+      rows = paymentsFiltered(q).map(p => paymentJson(p)).map(r => [r.paid_at, r.kind_label, r.amount, r.method_label, r.client.name, r.payer,
+        r.contract.number, r.contract.course, r.external_id || '', r.comment]);
+    } else throw invalid({ kind: 'clients или payments' });
+    audit(me, 'export.' + kind, '', '', { rows: rows.length });
+    return { filename: `${kind}-${todayStr()}.csv`, columns, rows };
+  });
+  route('GET', 'student/payments', me => {
+    requireRoles(me, 'student');
+    const cl = db.clients.find(c => c.user === me.id);
+    if (!cl) return { contracts: [] };
+    return { contracts: clientContracts(cl).filter(k => k.status !== 'draft').map(k => {
+      const data = contractJson(k);
+      delete data.comment;
+      data.payments.forEach(p => { delete p.created_by; delete p.external_id; });
+      return data;
+    }) };
   });
 
   // ---------- перехват fetch ----------

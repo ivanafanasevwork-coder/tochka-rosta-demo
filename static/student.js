@@ -185,6 +185,27 @@ function assignmentHtml(a) {
 }
 
 // ---------- Мои работы ----------
+// ---------- Оплата (п. 6 ТЗ) ----------
+async function loadPayments() {
+  const { contracts } = await api('student/payments');
+  const rub = n => (Math.round((n || 0) * 100) / 100).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' ₽';
+  const day = s => new Date(s + 'T12:00:00').toLocaleDateString('ru-RU');
+  document.getElementById('paymentsBox').innerHTML = contracts.length ? contracts.map(k => `
+    <div class="card">
+      <div class="row"><div><b>${esc(k.course.title)}</b><div class="meta">Договор № ${esc(k.number)} от ${day(k.signed_at)}
+        ${k.organization ? ' · оплачивает ' + esc(k.organization.name) : ''}</div></div>
+        ${badge(k.payment_status === 'paid' ? 'accepted' : k.debt > 0 ? 'rejected' : 'needs_work', k.debt > 0 ? 'Есть просроченный платёж' : k.payment_status_label)}</div>
+      ${progressBar(k.total ? k.paid * 100 / k.total : 0)}
+      <div class="meta">Оплачено ${rub(k.paid)} из ${rub(k.total)}${k.discount ? ' (скидка ' + rub(k.discount) + ')' : ''}
+        ${k.next_payment ? ` · следующий платёж <b>${rub(k.next_payment.amount)}</b> до ${day(k.next_payment.due_date)}` : ''}</div>
+      ${k.schedule.length > 1 ? `<table class="mini" style="margin-top:10px">${k.schedule.map(s => `<tr><td>${day(s.due_date)}</td><td>${rub(s.amount)}</td>
+        <td>${s.paid ? badge('accepted', 'оплачен') : s.overdue ? badge('rejected', 'просрочен') : badge('submitted', 'ожидается')}</td></tr>`).join('')}</table>` : ''}
+      ${k.payments.length ? `<div class="mini-h" style="margin-top:12px">История платежей</div><table class="mini">${k.payments.map(p => `<tr class="${p.kind}">
+        <td>${day(p.paid_at)}</td><td>${p.kind === 'refund' ? '−' : ''}${rub(p.amount)}</td><td>${esc(p.kind_label)} · ${esc(p.method_label)}</td></tr>`).join('')}</table>` : ''}
+    </div>`).join('') + '<div class="meta">Вопросы по оплате — администратору учебного центра. Данные банковских карт платформа не хранит.</div>'
+    : '<div class="card empty">Договоров пока нет</div>';
+}
+
 async function loadWorks() {
   dash = await api('student/dashboard');
   const box = document.getElementById('worksBox');
@@ -207,6 +228,7 @@ async function loadWorks() {
       if (tab === 'home') await loadHome();
       if (tab === 'courses') await loadCourse();
       if (tab === 'works') await loadWorks();
+      if (tab === 'payments') await loadPayments();
     }));
     await loadHome();
   } catch (e) { toast(e.message, true); }

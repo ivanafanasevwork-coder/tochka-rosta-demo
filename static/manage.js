@@ -21,7 +21,7 @@ async function loadCourses() {
     <div class="card row">
       <div><b>${esc(c.title)}</b> ${badge(c.status === 'published' ? 'accepted' : 'in_progress', c.status_label)}
         <div class="meta">${esc(c.direction || 'без направления')} · ${esc(c.access_mode_label)} · уроков: ${c.lessons}
-          · учеников: ${c.students}${c.version ? ' · версия ' + c.version : ''}</div></div>
+          · учеников: ${c.students}${c.version ? ' · версия ' + c.version : ''} · ${c.price ? rub(c.price) : 'цена не указана'}</div></div>
       <button class="small" data-edit="${c.id}">Открыть конструктор</button>
     </div>`).join('') : '<div class="card empty">Курсов пока нет</div>';
   document.querySelectorAll('[data-edit]').forEach(b => b.onclick = safe(() => openBuilder(+b.dataset.edit)));
@@ -40,6 +40,12 @@ async function openBuilder(id) {
         <br>Изменения сразу видны ученикам. Урок с результатами учеников при удалении уходит в архив, история сохраняется.</div>
       <button id="publishBtn">${c.status === 'published' ? 'Опубликовать новую версию' : 'Опубликовать курс'}</button>
     </div>
+    <form class="card inline-form" id="priceForm">
+      <span class="meta">Стоимость курса, ₽</span>
+      <input name="price" type="number" min="0" step="100" value="${c.price || ''}" style="max-width:160px">
+      <button type="submit" class="small secondary">Сохранить цену</button>
+      <span class="meta">Новая цена действует для новых договоров, заключённые не меняются.</span>
+    </form>
     ${c.modules.map(m => `
       <div class="module-title">Модуль ${m.order}. ${esc(m.title)}</div>
       <div class="card">
@@ -75,6 +81,11 @@ async function openBuilder(id) {
     const r = await api(`admin/courses/${id}/publish`, { method: 'POST' });
     toast('Опубликована версия ' + r.version);
     openBuilder(id);
+  });
+  document.getElementById('priceForm').onsubmit = safe(async e => {
+    e.preventDefault();
+    await api('admin/courses/' + id, { method: 'PATCH', body: formData(e.target) });
+    toast('Цена сохранена');
   });
   document.getElementById('moduleForm').onsubmit = safe(async e => {
     e.preventDefault();
@@ -197,8 +208,9 @@ function bindForm(id, path, done, transform = d => d) {
   try {
     const me = await requireRole('admin', 'superadmin');
     if (me.role !== 'superadmin') document.querySelector('#userForm option[value=admin]').remove();
-    setupTabs(safe(async tab => ({ courses: loadCourses, enroll: loadEnrollments, users: loadUsers,
-                                   groups: loadGroups, audit: loadAudit })[tab]()));
+    setupCrm(me);
+    setupTabs(safe(async tab => ({ courses: loadCourses, clients: loadClients, finance: loadFinance, enroll: loadEnrollments,
+                                   users: loadUsers, groups: loadGroups, audit: loadAudit })[tab]()));
     bindForm('courseForm', 'admin/courses', async r => { toast('Курс создан'); await loadCourses(); openBuilder(r.id); });
     bindForm('enrollForm', 'admin/enrollments', async () => { toast('Ученик зачислен, доступ открыт'); await loadEnrollments(); });
     bindForm('userForm', 'admin/users', async r => { toast('Пользователь создан: ' + r.username); await loadUsers(); });
