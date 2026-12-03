@@ -1,3 +1,36 @@
+// Запрос выполняется после подготовки кабинета и закрытия приоритетных окон.
+async function enableCabinetTour(user) {
+  const launcher = document.querySelector('[data-tour-launcher]');
+  launcher.disabled = false;
+  if (user.tour_seen) return;
+
+  let alreadyOpened = false;
+  const markOpened = () => { alreadyOpened = true; };
+  launcher.addEventListener('click', markOpened);
+  async function waitForPage() {
+    while (true) {
+      if (document.hidden) {
+        await new Promise(resolve => document.addEventListener('visibilitychange', resolve, {once:true}));
+        continue;
+      }
+      const dialog = document.querySelector('dialog[open]');
+      if (!dialog) return;
+      await new Promise(resolve => dialog.addEventListener('close', resolve, {once:true}));
+    }
+  }
+  try {
+    await waitForPage();
+    const cabinet = document.querySelector('[data-guide]').dataset.guide;
+    const result = await api('auth/cabinet-visit', {method:'POST', body:{user:user.id, cabinet}});
+    if (result.first && !alreadyOpened) {
+      await waitForPage();
+      if (!alreadyOpened) launcher.click();
+    }
+  } finally {
+    launcher.removeEventListener('click', markOpened);
+  }
+}
+
 // Общая рамка и подсказка следуют за живыми элементами, в том числе после загрузки данных.
 function runPlatformTour({steps, label, returnTo, beforeStep, onFinish}) {
   if (!steps.length || document.querySelector('.crm-tour')) return;
@@ -6,7 +39,7 @@ function runPlatformTour({steps, label, returnTo, beforeStep, onFinish}) {
   layer.className = 'crm-tour';
   layer.innerHTML = '<div class="tour-ring"></div><div class="tour-arrow" aria-hidden="true"></div>' +
     '<section class="tour-tip" role="dialog" aria-labelledby="tourTitle" aria-describedby="tourText">' +
-    '<div class="tour-bar"><span class="tour-count"></span><button class="secondary small" type="button" data-exit aria-label="Закрыть обучение">Закрыть</button></div>' +
+    '<div class="tour-bar"><span class="tour-count"></span><button class="secondary small" type="button" data-exit aria-label="Пропустить обучение">Пропустить</button></div>' +
     '<div aria-live="polite" aria-atomic="true"><h3 id="tourTitle"></h3><p id="tourText"></p></div>' +
     '<div class="tour-actions"><button class="secondary small" type="button" data-back>Назад</button>' +
     '<button class="small" type="button" data-next>Далее →</button></div></section>';
@@ -71,6 +104,10 @@ function runPlatformTour({steps, label, returnTo, beforeStep, onFinish}) {
     returnTo.focus({preventScroll:true});
     if (completed) toast('Обучение завершено');
   }
+  function skip() {
+    finish();
+    toast('Чтобы пройти обучение снова, нажмите «Обучение со стрелками».');
+  }
   function move(to) {
     if (to === steps.length) {finish(true); return;}
     index = to;
@@ -104,7 +141,7 @@ function runPlatformTour({steps, label, returnTo, beforeStep, onFinish}) {
   }
   for (const event of ['pointerdown','click','change','submit']) document.addEventListener(event,guard,{capture:true,signal});
   function keyboard(e) {
-    if (e.key === 'Escape') {e.preventDefault(); finish(); return;}
+    if (e.key === 'Escape') {e.preventDefault(); skip(); return;}
     if (e.target.matches('select') && e.key !== 'Tab') return;
     if (e.key === 'ArrowRight') {e.preventDefault(); move(index+1); return;}
     if (e.key === 'ArrowLeft') {e.preventDefault(); if (index) move(index-1); return;}
@@ -120,6 +157,6 @@ function runPlatformTour({steps, label, returnTo, beforeStep, onFinish}) {
   window.addEventListener('resize',scheduleLayout,{signal});
   back.onclick = () => move(index-1);
   next.onclick = () => move(index+1);
-  exit.onclick = () => finish();
+  exit.onclick = skip;
   move(0);
 }

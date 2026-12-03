@@ -209,13 +209,20 @@ function bindForm(id, path, done, transform = d => d) {
     const me = await requireRole('admin', 'superadmin');
     if (me.role !== 'superadmin') document.querySelector('#userForm option[value=admin]').remove();
     setupCrm(me);
-    setupTabs(safe(async tab => ({ courses: loadCourses, clients: loadClients, finance: loadFinance, enroll: loadEnrollments,
-                                   users: loadUsers, groups: loadGroups, audit: loadAudit })[tab]()));
-    document.getElementById('startCrmTour').disabled = false;
+    setupCrmWorkspace(me);
+    const sections = {overview: loadCrmOverview, courses: loadCourses, clients: loadClients, finance: loadFinance,
+                      enroll: loadEnrollments, users: loadUsers, groups: loadGroups, audit: loadAudit};
+    setupTabs(safe(async tab => {
+      document.querySelector('.crm-nav [aria-current]')?.removeAttribute('aria-current');
+      document.querySelector('.crm-nav .active').setAttribute('aria-current', 'page');
+      window.scrollTo({top: 0, behavior: 'instant'});
+      await sections[tab]();
+    }));
     bindForm('courseForm', 'admin/courses', async r => { toast('Курс создан'); await loadCourses(); openBuilder(r.id); });
     bindForm('enrollForm', 'admin/enrollments', async () => { toast('Ученик зачислен, доступ открыт'); await loadEnrollments(); });
     bindForm('userForm', 'admin/users', async r => { toast('Пользователь создан: ' + r.username); await loadUsers(); });
     bindForm('groupForm', 'admin/groups', async () => { toast('Группа создана'); await loadGroups(); });
-    await loadCourses();
+    await safe(loadCrmOverview)();
+    await enableCabinetTour(me);
   } catch (e) { toast(e.message, true); }
 })();

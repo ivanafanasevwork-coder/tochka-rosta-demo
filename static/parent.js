@@ -62,11 +62,11 @@ async function loadChildren() {
 
 (async () => {
   try {
-    await requireRole('parent');
+    const me = await requireRole('parent');
     childSelect.onchange = selectChild;
     document.addEventListener('visibilitychange', () => { if (!document.hidden) loadChildren(); });
     window.addEventListener('pageshow', e => { if (e.persisted) loadChildren(); });
     await loadChildren();
-    document.getElementById('startCabinetTour').disabled = false;
+    await enableCabinetTour(me);
   } catch (err) { familyContent.textContent = err.message; }
 })();

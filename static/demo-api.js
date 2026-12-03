@@ -295,7 +295,16 @@
     return userJson(u);
   });
   route('POST', 'auth/logout', () => { localStorage.removeItem(SESSION_KEY); return { ok: true }; });
-  route('GET', 'auth/me', me => userJson(me));
+  const cabinetOf = user => isManager(user) ? 'manage' : user.role;
+  route('GET', 'auth/me', me => ({...userJson(me), tour_seen:(me.tour_visits || []).includes(cabinetOf(me))}));
+  route('POST', 'auth/cabinet-visit', (me, data) => {
+    const cabinet = cabinetOf(me);
+    if (data.user !== me.id || data.cabinet !== cabinet) throw denied('Учётная запись или кабинет изменились.');
+    me.tour_visits ||= [];
+    if (me.tour_visits.includes(cabinet)) return {first:false};
+    me.tour_visits.push(cabinet);
+    return {first:true};
+  });
 
   route('GET', 'admin/users', (me, d, q) => {
     requireManager(me);

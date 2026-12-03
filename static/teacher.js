@@ -201,7 +201,7 @@ async function loadQuizJournal() {
 
 (async () => {
   try {
-    await requireRole('teacher');
+    const me = await requireRole('teacher');
     journalQuiz.onchange = loadJournalRows;
     setupTabs(safe(async tab => {
       if (tab === 'quizzes') await loadTeacherQuizzes();
@@ -211,6 +211,6 @@ async function loadQuizJournal() {
     }));
     document.getElementById('statusFilter').onchange = safe(loadQueue);
     await loadQueue();
-    document.getElementById('startCabinetTour').disabled = false;
+    await enableCabinetTour(me);
   } catch (e) { toast(e.message, true); }
 })();
