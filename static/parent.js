@@ -13,7 +13,7 @@ function paymentCard(contract) {
   return `<article class="card"><h3>${esc(contract.course)}</h3><p class="meta">Договор № ${esc(contract.number)}</p>
     <p>Оплачено ${price(contract.paid)} из ${price(contract.total)}. Остаток — ${price(contract.remaining)}.</p>
     ${contract.debt > 0 ? `<p class="debt">Просрочено: ${price(contract.debt)}</p>` : ''}
-    ${schedule.length ? `<details><summary>График платежей</summary><ul>${schedule.join('')}</ul></details>` : ''}
+    ${schedule.length ? `<details><summary data-payment-schedule>График платежей</summary><ul>${schedule.join('')}</ul></details>` : ''}
     ${history.length ? `<details><summary>История оплат</summary><ul>${history.join('')}</ul></details>` : ''}
   </article>`;
 }
@@ -67,5 +67,6 @@ async function loadChildren() {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) loadChildren(); });
     window.addEventListener('pageshow', e => { if (e.persisted) loadChildren(); });
     await loadChildren();
+    document.getElementById('startCabinetTour').disabled = false;
   } catch (err) { familyContent.textContent = err.message; }
 })();

@@ -93,6 +93,7 @@ async function openClient(id) {
   const groupOpts = '<option value="">— без группы —</option>' + groupList.filter(g => !g.archived).map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
   box.innerHTML = `
     <button class="secondary small back" id="backClients">← ${ageGroups[c.age_group]}</button>
+    <button type="button" class="secondary small" id="startCardTour">Обучение по карточке</button>
     <div class="client-head">
       <div><h2>${esc(c.full_name)}</h2>
         <div class="meta">${ageGroups[c.age_group]} · ${esc(c.source_label)} · добавлен ${dayStr(c.created_at)} · ответственный: ${esc(c.manager ? c.manager.name : 'не назначен')}</div></div>
@@ -183,6 +184,7 @@ async function openClient(id) {
       <div class="wide"><button type="submit">Оформить договор</button></div>
     </form>`;
 
+  document.getElementById('startCardTour').onclick = () => document.getElementById('startCrmTour').click();
   document.getElementById('backClients').onclick = safe(loadClients);
   document.getElementById('clientStatus').onchange = safe(async e => {
     await api('crm/clients/' + id, { method: 'PATCH', body: { status: e.target.value } });

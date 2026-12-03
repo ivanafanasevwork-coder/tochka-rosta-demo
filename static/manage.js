@@ -211,6 +211,7 @@ function bindForm(id, path, done, transform = d => d) {
     setupCrm(me);
     setupTabs(safe(async tab => ({ courses: loadCourses, clients: loadClients, finance: loadFinance, enroll: loadEnrollments,
                                    users: loadUsers, groups: loadGroups, audit: loadAudit })[tab]()));
+    document.getElementById('startCrmTour').disabled = false;
     bindForm('courseForm', 'admin/courses', async r => { toast('Курс создан'); await loadCourses(); openBuilder(r.id); });
     bindForm('enrollForm', 'admin/enrollments', async () => { toast('Ученик зачислен, доступ открыт'); await loadEnrollments(); });
     bindForm('userForm', 'admin/users', async r => { toast('Пользователь создан: ' + r.username); await loadUsers(); });

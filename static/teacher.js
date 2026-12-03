@@ -211,5 +211,6 @@ async function loadQuizJournal() {
     }));
     document.getElementById('statusFilter').onchange = safe(loadQueue);
     await loadQueue();
+    document.getElementById('startCabinetTour').disabled = false;
   } catch (e) { toast(e.message, true); }
 })();

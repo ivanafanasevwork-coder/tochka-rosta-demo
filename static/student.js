@@ -272,5 +272,6 @@ async function loadWorks() {
       if (tab === 'payments') await loadPayments();
     }));
     await Promise.all([loadHome(), showPaymentNotice(student)]);
+    document.getElementById('startCabinetTour').disabled = false;
   } catch (e) { toast(e.message, true); }
 })();

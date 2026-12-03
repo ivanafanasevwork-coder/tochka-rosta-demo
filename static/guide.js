@@ -138,7 +138,7 @@
   }
   function contents(focus = true) {
     index = -1; training = false; finished = false;
-    body.innerHTML = `<div class="guide-intro"><button type="button" data-start>Пройти обучение →</button></div>
+    body.innerHTML = `<div class="guide-intro"><button type="button" data-start>${page !== 'index' ? 'Пройти обучение со стрелками' : 'Пройти обучение →'}</button></div>
       <label class="guide-search">Найти инструкцию<input type="search" placeholder="Название раздела или действие"></label>
       <h3 class="guide-list-title">Инструкции по разделам</h3><div class="guide-topics"></div>`;
     const input = body.querySelector('input');
@@ -166,7 +166,17 @@
     }
     filter();
     input.oninput = filter;
-    body.querySelector('[data-start]').onclick = () => { training = true; article(0); };
+    body.querySelector('[data-start]').onclick = () => {
+      const launcher = document.querySelector('[data-tour-launcher]');
+      if (launcher) {
+        if (launcher.disabled) return toast('Кабинет загружается. Попробуйте ещё раз через несколько секунд.');
+        close();
+        launcher.click();
+        return;
+      }
+      training = true;
+      article(0);
+    };
     if (focus) body.querySelector('[data-start]').focus();
   }
   function goTo(t) {

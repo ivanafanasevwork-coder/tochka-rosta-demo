@@ -505,3 +505,19 @@ nav button { border-radius: 12px; }
   .user #logout { grid-row: 1; grid-column: 2; }
   .guide-body, .guide-head { padding: 16px; }
 }
+
+[data-tour-launcher] { margin-left: auto; color: var(--green-d); }
+.crm-tour { position: fixed; inset: 0; z-index: 10000; pointer-events: none; }
+.tour-ring { position: absolute; border-radius: 9px; border: 3px solid var(--ring);
+  box-shadow: 0 0 0 100vmax rgb(6 15 30 / 56%); }
+.tour-arrow { position: absolute; width: 14px; height: 23px; background: var(--ring);
+  clip-path: polygon(50% 0,100% 43%,65% 43%,65% 100%,35% 100%,35% 43%,0 43%); }
+.tour-tip { pointer-events: auto; position: absolute; box-sizing: border-box;
+  width: min(340px, calc(100% - 16px)); padding: 16px; overflow-y: auto;
+  background: var(--surface); color: var(--text); border: 1px solid var(--ring); border-radius: 14px;
+  box-shadow: 0 14px 42px rgb(5 18 33 / 28%); }
+.tour-bar, .tour-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tour-bar span { font-size: 13px; color: var(--muted); }
+.tour-tip h3 { margin: 12px 0 6px; font-size: 19px; }
+.tour-tip p { margin: 0; line-height: 1.45; }
+.tour-actions { margin-top: 14px; }
