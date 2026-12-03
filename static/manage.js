@@ -230,7 +230,9 @@ function bindForm(id, path, done, transform = d => d) {
     bindForm('userForm', 'admin/users', async r => { toast('Пользователь создан: ' + r.username); await loadUsers(); });
     bindForm('groupForm', 'admin/groups', async () => { toast('Группа создана'); await loadGroups(); });
     if (!firstTab) return;
-    await safe(sections[firstTab])();
+    const requested=requestedCabinetTab();
+    if (requested) requested.click();
+    else await safe(sections[firstTab])();
     const clientMatch = location.hash.match(/^#client-(\d+)$/);
     if (clientMatch && crmCan('clients')) { showTab('clients'); await openClient(Number(clientMatch[1])); }
     else await enableCabinetTour(me);

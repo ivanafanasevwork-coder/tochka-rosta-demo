@@ -1714,8 +1714,10 @@
   route('GET','chat/rooms',me=>{
     needStaff(me);
     return db.chats.filter(r=>r.members.includes(me.id)).map(r=>{
-      const msgs=where('chatMessages',m=>m.chat===r.id);
-      return {id:r.id,title:r.group?r.title:fullName(get('users',r.members.find(i=>i!==me.id))),group:r.group,members:r.members.map(id=>workPerson(get('users',id))),
+      const msgs=where('chatMessages',m=>m.chat===r.id),last=msgs.at(-1);
+      const preview=last?{text:last.deleted?'Сообщение удалено':last.text.slice(0,160) || (last.client?'Карточка клиента':'Вложение'),
+        at:last.at,author:shortName(get('users',last.sender)),mine:last.sender===me.id}:null;
+      return {preview,id:r.id,title:r.group?r.title:fullName(get('users',r.members.find(i=>i!==me.id))),group:r.group,members:r.members.map(id=>workPerson(get('users',id))),
         mentioned:msgs.some(m=>m.id>(r.read[me.id]||0) && !m.deleted && m.sender!==me.id && (m.text.match(/(?:^|\s)[@+][\p{L}\p{N}_.@+-]+/gu)||[]).some(t=>t.trim().slice(1).replace(/\.$/,'').toLowerCase()===me.username.toLowerCase())),
         latest:msgs.at(-1)?.id || 0,unread:msgs.filter(m=>m.id>(r.read[me.id]||0) && m.sender!==me.id && !m.deleted).length};
     }).sort((a,b)=>b.latest-a.latest || b.id-a.id);

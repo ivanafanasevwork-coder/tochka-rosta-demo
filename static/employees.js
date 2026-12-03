@@ -8,11 +8,7 @@ const staffSections = {
 };
 
 function crmCan(section, write = false) {
-  if (!crmMe) return false;
-  if (section === 'messenger') return true;
-  if (crmMe.role !== 'employee') return true;
-  const level = crmMe.crm_access?.[section === 'overview' ? 'finance' : section];
-  return level === 'edit' || (!write && level === 'read');
+  return staffHasAccess(crmMe,section,write);
 }
 
 function configureStaffAccess() {

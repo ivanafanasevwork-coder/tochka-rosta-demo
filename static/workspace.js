@@ -53,6 +53,10 @@ function setupCrmWorkspace(user) {
     form.elements.last_name.focus();
   };
 
+  setupCrmSearch(visitClient);
+}
+
+function setupCrmSearch(visitClient) {
   const search = document.getElementById('crmSearch');
   const field = search.elements.q;
   const results = document.getElementById('crmMatches');

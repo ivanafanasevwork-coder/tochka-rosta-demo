@@ -211,7 +211,9 @@ async function loadQuizJournal() {
       if (tab === 'students') await loadStudents();
     }));
     document.getElementById('statusFilter').onchange = safe(loadQueue);
-    await loadQueue();
+    const requested=requestedCabinetTab();
+    if (requested) requested.click();
+    else await loadQueue();
     await enableCabinetTour(me);
   } catch (e) { toast(e.message, true); }
 })();

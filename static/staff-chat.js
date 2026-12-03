@@ -2,12 +2,15 @@ const WorkChat = (() => {
   const section=document.getElementById('messenger');
   const $=s=>section.querySelector(s);
   let directory, rooms=[], active=0, messages=[], hasOlder=false, selectedCard=null, poll, sequence=0;
-  let selectedFiles=[];
+  let selectedFiles=[], unreadOnly=false;
   const fileIds=new WeakMap();
   const requestedRoom=()=>Number(location.hash.match(/^#room-(\d+)$/)?.[1]) || 0;
   let previousList='', firstLoad=true, mobileList=true, readThrough=0, syncing=false, sending=false;
   const drafts=new Map(), retryKeys=new Map(), emojiList=['👍','❤️','🔥','🎉','✅','👀'];
   const glyphs={
+    compose:'<path d="m4 16-.8 4.8 4.8-.8L20 8l-4-4L4 16Zm10-10 4 4"/>',
+    filter:'<path d="M3 5h18l-7 8v5l-4 2v-7L3 5Z"/>',
+    smile:'<circle cx="12" cy="12" r="9"/><path d="M8 14a4.5 4.5 0 0 0 8 0M8.5 9h.01m7 0h.01"/>',
     plus:'<path d="M12 5v14M5 12h14"/>',back:'<path d="m15 4-8 8 8 8"/>',
     clip:'<path d="m8 13 7-7a3 3 0 1 1 4 4l-9 9a5 5 0 0 1-7-7l9-9"/>',
     send:'<path d="m3 10 18-7-6 18-4-7-8-4Z"/><path d="m11 14 10-11"/>',
@@ -16,6 +19,10 @@ const WorkChat = (() => {
     search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>',close:'<path d="m6 6 12 12m0-12L6 18"/>'};
   const icon=key=>'<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+glyphs[key]+'</svg>';
   const avatar=(label,id,group,person)=>`<span aria-hidden="true" class="chat-avatar hue-${id%5}">${group?icon('users'):esc(StaffHub.initials(label))+StaffHub.photo(person)}</span>`;
+  function roomFace(room) {
+    const peer=room.members.find(person=>person.id!==directory.me);
+    return avatar(room.title,room.group?room.id:peer?.id || room.id,room.group,peer);
+  }
   const current=()=>rooms.find(r=>r.id===active);
   const visible=()=>section.classList.contains('active') && !document.hidden;
   const apiRoom=(id,path)=>'chat/rooms/'+id+'/'+path;
@@ -37,14 +44,37 @@ const WorkChat = (() => {
     }
     return html+esc(text.slice(last));
   }
+  function dateLabel(at,compact=false) {
+    const now=new Date(), then=new Date(at);
+    if(then.toDateString()===now.toDateString())return compact?clock(at):'Сегодня';
+    now.setDate(now.getDate()-1);
+    if(then.toDateString()===now.toDateString())return 'Вчера';
+    return compact?then.toLocaleDateString('ru-RU',{day:'numeric',month:'short'}):day(at);
+  }
   function drawRooms() {
     const q=$('[data-search-rooms]').value.trim().toLocaleLowerCase();
-    const matches=rooms.filter(r=>r.title.toLocaleLowerCase().includes(q));
-    const html=matches.map(r=>`<button type="button" class="chat-room" data-room="${r.id}" aria-pressed="${r.id===active}">
-      ${avatar(r.title,r.id,r.group,r.members.find(u=>u.id!==directory.me))}<span><b>${esc(r.title)}</b><small>${r.group?'Участников: '+r.members.length:'Личная переписка'}</small></span>
-      ${r.mentioned?'<i aria-label="Вас упомянули">@</i>':''}${r.unread?'<i>'+r.unread+'</i>':''}</button>`).join('') ||
-      '<p class="chat-muted">'+(q?'Чаты не найдены.':'Здесь появятся ваши чаты.')+'</p>';
-    if(html!==previousList){$('[data-rooms]').innerHTML=html;previousList=html;StaffHub.hydrate($('[data-rooms]'));}
+    const matches=rooms.filter(r=>(!unreadOnly || r.unread) && (r.title+' '+(r.preview?.text || '')).toLocaleLowerCase().includes(q));
+    const contacts=new Set(rooms.filter(r=>!r.group).flatMap(r=>r.members.map(m=>m.id)));
+    const colleagues=unreadOnly?[]:directory.people.filter(p=>p.id!==directory.me && !contacts.has(p.id) &&
+      (p.name+' '+p.role+' '+p.username).toLocaleLowerCase().includes(q));
+    const rows=matches.map(r=>{
+      const m=r.preview,peer=r.members.find(u=>u.id!==directory.me);
+      const prefix=m?.mine?'Вы · ':m && r.group?m.author+' · ':'';
+      const preview=m?prefix+m.text:(r.group?'Групповой чат':peer?.role || 'Личный чат');
+      return `<button type="button" class="chat-room" data-room="${r.id}" aria-pressed="${r.id===active}">
+        ${roomFace(r)}<span class="room-lines"><span><b>${esc(r.title)}</b>${m?'<time>'+esc(dateLabel(m.at,true))+'</time>':''}</span>
+        <span><small>${esc(preview)}</small>${r.mentioned?'<i aria-label="Вас упомянули">@</i>':''}${r.unread?'<i>'+r.unread+'</i>':''}</span></span></button>`;
+    }).join('');
+    const people=colleagues.map(p=>`<button type="button" class="chat-room" data-colleague="${p.id}">${avatar(p.name,p.id,false,p)}
+      <span class="room-lines"><span><b>${esc(p.name)}</b></span><small>${esc(p.role)}</small></span></button>`).join('');
+    const html=rows+(people?'<h3 class="chat-list-label">Коллеги</h3>'+people:'') ||
+      '<p class="chat-muted">'+(unreadOnly?'Непрочитанных чатов нет.':q?'Совпадений нет.':'Пока нет доступных чатов.')+'</p>';
+    if(html!==previousList){
+      const pane=$('[data-rooms]'), focus=pane.contains(document.activeElement)?document.activeElement:null;
+      pane.innerHTML=html;previousList=html;StaffHub.hydrate(pane);
+      if(focus?.dataset.room)pane.querySelector('[data-room="'+focus.dataset.room+'"]')?.focus({preventScroll:true});
+      if(focus?.dataset.colleague)pane.querySelector('[data-colleague="'+focus.dataset.colleague+'"]')?.focus({preventScroll:true});
+    }
   }
   function header() {
     const r=current();$('[data-discussion]').hidden=!r;$('[data-chat-empty]').hidden=!!r;
@@ -53,9 +83,9 @@ const WorkChat = (() => {
     const peer=r.members.find(u=>u.id!==directory.me), face=$('[data-room-face]');
     const faceKey=JSON.stringify([r.id,r.title,peer?.avatar]);
     if(face.dataset.key!==faceKey){
-      face.dataset.key=faceKey;face.innerHTML=avatar(r.title,r.id,r.group,peer);StaffHub.hydrate(face);
+      face.dataset.key=faceKey;face.innerHTML=roomFace(r);StaffHub.hydrate(face);
     }
-    $('[data-heading]').textContent=r.title;$('[data-subtitle]').textContent=r.group?'Участников: '+r.members.length:'Личная переписка';
+    $('[data-heading]').textContent=r.title;$('[data-subtitle]').textContent=r.group?'Участников: '+r.members.length:(peer?.role || 'Личная переписка');
     $('[data-add-members]').hidden=!r.group;$('[data-attach]').hidden=!directory.can_share;
   }
   function attachments(files) {
@@ -70,12 +100,14 @@ const WorkChat = (() => {
     return bytes<1024?bytes+' Б':bytes<1048576?Math.ceil(bytes/1024)+' КБ':(bytes/1048576).toLocaleString('ru-RU',{maximumFractionDigits:1})+' МБ';
   }
   function markup(m,prev) {
-    const r=current(),stamp=!prev || day(prev.at)!==day(m.at)?'<div class="chat-date">'+esc(day(m.at))+'</div>':'';
+    const r=current(),stamp=!prev || day(prev.at)!==day(m.at)?'<div class="chat-date">'+esc(dateLabel(m.at))+'</div>':'';
     const reactions=m.reactions.map(x=>`<button type="button" class="chat-reaction" data-react="${x.emoji}" aria-pressed="${x.mine}">${x.emoji} ${x.count}</button>`).join('');
     const card=m.client?(m.client.restricted?'<div class="chat-shared">Карточка клиента · доступ ограничен</div>':
       `<button type="button" class="chat-shared" data-client-link="${m.client.id}"><small>Карточка клиента</small><b>${esc(m.client.name)} ↗</b></button>`):'';
-    return stamp+`<article data-msg="${m.id}" class="chat-msg ${m.mine?'mine':''}"><div class="chat-bubble">
-      ${r.group && !m.mine?'<b class="chat-author">'+esc(m.name)+'</b>':''}
+    const sender=r.members.find(u=>u.id===m.sender);
+    const face=!m.mine && (!prev || prev.sender!==m.sender || stamp)?avatar(m.name,m.sender,false,sender):'';
+    return stamp+`<article data-msg="${m.id}" class="chat-msg ${m.mine?'mine':''}">${m.mine?'':'<span class="chat-sender">'+face+'</span>'}<div class="chat-bubble">
+      ${r.group && face?'<b class="chat-author">'+esc(m.name)+'</b>':''}
       <div class="chat-text">${m.deleted?'<em>Сообщение удалено</em>':richText(m.text,r.members)}</div>${card}${m.deleted?'':attachments(m.files || [])}
       <div class="chat-meta"><time>${clock(m.at)}</time>${m.deleted?'':`<details class="chat-menu"><summary aria-label="Действия с сообщением" title="Действия с сообщением">···</summary><div>
         ${emojiList.map(x=>`<button type="button" data-react="${x}" title="Реакция ${x}">${x}</button>`).join('')}
@@ -84,7 +116,7 @@ const WorkChat = (() => {
   }
   let messageKey='';
   function drawMessages(forceBottom=false,prepend=false) {
-    const key=JSON.stringify([active,messages,hasOlder]);
+    const key=JSON.stringify([active,messages,hasOlder,current()?.members.map(u=>[u.id,u.avatar])]);
     if(key===messageKey)return;
     messageKey=key;
     const pane=$('[data-thread]'), near=pane.scrollHeight-pane.scrollTop-pane.clientHeight<75,old=pane.scrollHeight,top=pane.scrollTop;
@@ -161,6 +193,7 @@ const WorkChat = (() => {
     }
   }
   async function selectRoom(id,fromClick=true) {
+    $('.compose-emoji').open=false;
     remember();active=id;readThrough=0;messages=[];hasOlder=false;messageKey='';firstLoad=false;
     if(fromClick){mobileList=false;history.replaceState(null,'','#room-'+id);}
     const draft=drafts.get(id);selectedCard=draft?.card || null;selectedFiles=draft?.files || [];$('[data-compose]').value=draft?.text || '';
@@ -263,6 +296,19 @@ const WorkChat = (() => {
   async function handleClick(e){
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.room)return selectRoom(+b.dataset.room);
+    if(b.dataset.colleague){
+      b.disabled=true;
+      try {const room=await api('chat/rooms',{method:'POST',body:{members:[Number(b.dataset.colleague)]}});await selectRoom(room.id);}
+      finally {b.disabled=false;}
+      return;
+    }
+    if(b.hasAttribute('data-unread-filter')){
+      unreadOnly=!unreadOnly;b.setAttribute('aria-pressed',String(unreadOnly));drawRooms();return;
+    }
+    if(b.dataset.insertEmoji){
+      const field=$('[data-compose]');field.setRangeText(b.dataset.insertEmoji,field.selectionStart,field.selectionEnd,'end');
+      b.closest('details').open=false;field.focus();return;
+    }
     if(b.hasAttribute('data-new-chat'))return picker('new');
     if(b.hasAttribute('data-pick-files'))return $('[data-files]').click();
     if(b.hasAttribute('data-remove-file')){selectedFiles=selectedFiles.filter((_,i)=>i!==Number(b.dataset.removeFile));drawCard();return;}
@@ -290,13 +336,13 @@ const WorkChat = (() => {
   async function open(){
     directory=await api('chat/directory');
     if(!section.querySelector('.chat-shell')){
-      section.innerHTML=`<div class="chat-shell"><aside class="chat-sidebar"><div class="chat-side-title"><h3>Чаты</h3><button type="button" data-new-chat aria-label="Новый чат" title="Новый чат">${icon('plus')}</button></div>
-        <label class="chat-search">${icon('search')}<input type="search" data-search-rooms placeholder="Поиск чатов" aria-label="Поиск чатов"></label><div data-rooms></div></aside>
-        <div class="chat-empty" data-chat-empty>${icon('chat')}<h3>Выберите чат</h3><button type="button" class="secondary small" data-new-chat>Начать переписку</button></div>
+      section.innerHTML=`<div class="chat-shell"><aside class="chat-sidebar"><div class="chat-side-title"><h1>Мессенджер</h1><button class="chat-tool" type="button" data-unread-filter aria-pressed="false" aria-label="Только непрочитанные" title="Только непрочитанные">${icon('filter')}</button><button class="chat-tool" type="button" data-new-chat aria-label="Новый чат" title="Новый чат">${icon('compose')}</button></div>
+        <label class="chat-search">${icon('search')}<input type="search" data-search-rooms placeholder="Найти чат или коллегу" aria-label="Найти чат или коллегу"></label><div data-rooms></div></aside>
+        <div class="chat-empty" data-chat-empty><div class="chat-welcome">${icon('chat')}<h3>Выберите чат</h3><button type="button" class="secondary small" data-new-chat>Начать переписку</button></div></div>
         <div class="chat-discussion" data-discussion hidden><div class="chat-head"><button type="button" data-back aria-label="К списку чатов">${icon('back')}</button><span data-room-face></span><div><h3 data-heading></h3><small data-subtitle></small></div><button type="button" data-add-members class="secondary small">+ Участники</button></div>
         <div class="chat-thread" data-thread aria-label="История сообщений"></div><form class="chat-compose"><div data-chip hidden></div><div class="chat-file-chips" data-file-chips></div><input data-files type="file" multiple hidden>
-        <div class="chat-input"><button type="button" data-pick-files aria-label="Прикрепить файлы" title="Фото, видео и документы">${icon('clip')}</button><button type="button" data-attach title="Приложить карточку клиента" aria-label="Приложить карточку клиента">${icon('users')}</button><textarea rows="2" data-compose maxlength="8000" aria-label="Сообщение" placeholder="Сообщение · @ или + для упоминания"></textarea>
-        <button type="submit" data-send title="Отправить" aria-label="Отправить">${icon('send')}</button></div><div data-suggest hidden></div></form></div></div><p role="status" data-chat-status></p>`;
+        <div class="chat-input"><button type="button" data-pick-files aria-label="Прикрепить файлы" title="Фото, видео и документы">${icon('clip')}</button><button type="button" data-attach title="Приложить карточку клиента" aria-label="Приложить карточку клиента">${icon('users')}</button><textarea rows="2" data-compose maxlength="8000" aria-label="Сообщение" placeholder="Сообщение…" title="@ или + для упоминания коллеги"></textarea>
+        <details class="compose-emoji"><summary title="Добавить эмодзи" aria-label="Добавить эмодзи">${icon('smile')}</summary><div>${emojiList.map(x=>`<button type="button" data-insert-emoji="${x}" aria-label="Вставить ${x}">${x}</button>`).join('')}</div></details><button type="submit" data-send title="Отправить" aria-label="Отправить">${icon('send')}</button></div><div data-suggest hidden></div></form></div></div><p role="status" data-chat-status></p>`;
       section.onclick=e=>handleClick(e).catch(err=>setStatus(err.message));
       const input=$('[data-files]');
       input.accept=directory.extensions.map(e=>'.'+e).join(',');

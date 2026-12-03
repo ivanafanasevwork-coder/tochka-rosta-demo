@@ -50,6 +50,21 @@ async function requireRole(...roles) {
   return me;
 }
 
+const ageGroups = { adult: 'Взрослые', child: 'Дети' };
+
+function staffHasAccess(user,section,write=false) {
+  if (!user) return false;
+  if (section === 'messenger') return true;
+  if (user.role !== 'employee') return ['admin','superadmin'].includes(user.role);
+  const level = user.crm_access?.[section === 'overview' ? 'finance' : section];
+  return level === 'edit' || (!write && level === 'read');
+}
+
+function requestedCabinetTab() {
+  const requested=new URLSearchParams(location.search).get('tab');
+  return [...document.querySelectorAll('nav button[data-tab]')].find(b=>!b.hidden && b.dataset.tab===requested);
+}
+
 function setupTabs(onSwitch) {
   document.querySelectorAll('nav button[data-tab]').forEach(btn => {
     btn.onclick = () => {

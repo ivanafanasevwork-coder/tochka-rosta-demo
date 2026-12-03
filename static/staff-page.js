@@ -36,13 +36,39 @@ async function openProfile() {
   upload.onclick=()=>input.click();input.onchange=()=>{if(input.files[0])update(input.files[0]);};
   remove.onclick=()=>update(null);
 }
+function setupMessengerCabinet(me) {
+  const rail=document.querySelector('.msg-rail'), toggle=document.querySelector('.msg-nav-toggle');
+  const teacher=me.role==='teacher';
+  rail.querySelectorAll('[data-section]').forEach(a=>{
+    a.hidden=teacher ? a.dataset.cabinetRole!=='teacher' :
+      a.dataset.cabinetRole!=='manage' || !staffHasAccess(me,a.dataset.section);
+  });
+  document.querySelector('[data-msg-role]').textContent=me.job_title || me.role_label;
+  document.getElementById('userName').textContent=me.full_name || me.short_name;
+  if(staffHasAccess(me,'clients')){
+    document.querySelector('#crmSearch').hidden=false;
+    setupCrmSearch(id=>{location.href='../manage/#client-'+id;});
+  }
+  function showNav(open){
+    rail.classList.toggle('is-open',open);toggle.setAttribute('aria-expanded',String(open));
+    if(open)rail.querySelector('a[aria-current]')?.focus();
+  }
+  toggle.onclick=()=>showNav(!rail.classList.contains('is-open'));
+  document.addEventListener('click',event=>{if(!rail.contains(event.target) && !toggle.contains(event.target))showNav(false);});
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && rail.classList.contains('is-open')){showNav(false);toggle.focus();}
+  });
+  const localClock = new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'});
+  const tick=()=>{document.querySelector('[data-msg-clock]').textContent=localClock.format(new Date());};
+  tick();setInterval(tick,30000);
+}
 (async()=>{
   try {
     const me=await requireRole('superadmin','admin','employee','teacher');
     document.querySelectorAll('[data-cabinet]').forEach(a=>a.href=HOME[me.role]);
     document.getElementById('userName').textContent=me.short_name;
     StaffHub.start(me);
-    if(document.querySelector('#messenger'))await WorkChat.open();
+    if(document.querySelector('#messenger')){setupMessengerCabinet(me);await WorkChat.open();}
     else await openProfile();
   }catch(err){toast(err.message,true);}
 })();

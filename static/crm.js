@@ -35,7 +35,6 @@ async function downloadCsv(kind, params = '') {
 }
 
 // ---------- Клиенты ----------
-const ageGroups = { adult: 'Взрослые', child: 'Дети' };
 let clientSegment = 'adult';
 let clientViewRequest = 0;
 
