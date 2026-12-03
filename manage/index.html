@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Демо · Администрирование — «Точка Роста»</title>
   <script src="../static/theme.js?v=49940e0dbc37"></script>
-  <link rel="stylesheet" href="../static/style.css?v=3e4b4390e97f">
+  <link rel="stylesheet" href="../static/style.css?v=9249dd1c573d">
   <link rel="stylesheet" href="../static/demo.css?v=737cd38361d1">
 </head>
 <body>
@@ -57,13 +57,18 @@
       <div id="clientList">
         <div class="row crm-toolbar">
           <h2>Клиенты</h2>
-          <div><button class="secondary small" id="exportClients">Выгрузить базу в CSV</button>
+          <div><button class="secondary small" id="exportClients">Выгрузить обе группы в CSV</button>
             <button class="small" id="toggleNewClient">+ Новый клиент</button></div>
+        </div>
+        <div class="client-segments" role="group" aria-label="Возрастная группа клиентов">
+          <button type="button" data-segment="adult" aria-pressed="true">Взрослые</button>
+          <button type="button" data-segment="child" aria-pressed="false">Дети</button>
         </div>
         <form class="card form-grid" id="newClientForm" hidden>
           <label>Фамилия <input name="last_name" required></label>
           <label>Имя <input name="first_name" required></label>
           <label>Отчество <input name="middle_name"></label>
+          <label>Дата рождения <input type="date" name="birth_date"><span class="hint-inline">Если указана, определяет вкладку клиента.</span></label>
           <label>Телефон <input name="phone" placeholder="+7 …"></label>
           <label>E-mail <input name="email" type="email"></label>
           <label>Откуда пришёл <select name="source"></select></label>
@@ -178,9 +183,9 @@
     </section>
   </main>
 
-  <script src="../static/demo-api.js"></script>
+  <script src="../static/demo-api.js?v=9977e5737a30"></script>
   <script src="../static/api.js"></script>
-  <script src="../static/crm.js"></script>
+  <script src="../static/crm.js?v=6e42b5fef8a9"></script>
   <script src="../static/manage.js"></script>
 </body>
 </html>

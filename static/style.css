@@ -424,3 +424,11 @@ nav button { border-radius: 12px; }
 .notice-contract strong { color: var(--orange); font-variant-numeric: tabular-nums; }
 #paymentNoticeHelp { margin: 16px 0 20px; color: var(--muted); font-size: 14px; }
 .notice-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.client-segments {
+  display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 16px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--inset);
+}
+.client-segments button { padding: 8px 20px; border-radius: 12px; background: transparent; color: var(--muted); }
+.client-segments button:hover { color: var(--green-d); }
+.client-segments [aria-pressed="true"] { background: var(--green); color: var(--on-green); }

@@ -640,6 +640,7 @@
     const c3 = client(oleg.id, 'Морозов', 'Олег', '+7 911 300-55-66', 'employer', 'studying', { organization: org.id, workplace: 'ООО «СеверСтройМонтаж», сварщик 3 разряда' });
     pay(contract(c3, 2, -15, null, org), 16000, 'invoice', -14, { comment: 'Платёжное поручение № 418' });
     note(c3, 'Обучение оплачивает работодатель двумя частями по счёту');
+    client(null, 'Примерова', 'Алиса', '', 'site', 'new', { age_group_hint: 'child', email: 'family@example.com' });
     note(client(null, 'Сидоров', 'Алексей', '+7 999 400-77-88', 'site', 'new'), 'Заявка с сайта: интересует полуавтоматическая сварка MIG/MAG, удобно вечером');
     note(client(null, 'Кузнецова', 'Елена', '+7 999 500-12-34', 'phone', 'in_work', { email: 'elena.k@example.com' }), 'Консультация по программе РДС. Попросила договор на почту, перезвонить в пятницу', 'call');
     note(client(null, 'Никитин', 'Павел', '+7 999 600-98-76', 'other', 'lost'), 'Отказ: выбрал обучение ближе к дому', 'call');
@@ -724,9 +725,13 @@
     return data;
   }
   const clientContracts = cl => where('contracts', k => k.client === cl.id).sort((a, b) => b.signed_at.localeCompare(a.signed_at) || b.id - a.id);
+  function clientAgeGroup(cl) {
+    if (!cl.birth_date) return cl.age_group_hint || 'adult';
+    return cl.birth_date > addMonths(todayStr(), -216) ? 'child' : 'adult';
+  }
   function clientShort(cl) {
     const ks = clientContracts(cl), ms = ks.map(k => contractMoney(k)), org = cl.organization ? get('organizations', cl.organization) : null;
-    return { id: cl.id, full_name: clName(cl), phone: cl.phone, email: cl.email, status: cl.status, status_label: CL_STATUS[cl.status],
+    return { id: cl.id, age_group: clientAgeGroup(cl), full_name: clName(cl), phone: cl.phone, email: cl.email, status: cl.status, status_label: CL_STATUS[cl.status],
       source: cl.source, source_label: CL_SOURCE[cl.source], organization: org ? { id: org.id, name: org.name } : null,
       manager: person(cl.manager), has_account: !!cl.user, courses: ks.map(k => get('courses', k.course).title), created_at: cl.created_at,
       contracts: ks.length, total: r2(ks.filter(k => k.status !== 'terminated').reduce((s, k) => s + k.total, 0)),
@@ -757,9 +762,11 @@
       if (g && g.length !== 11) throw invalid({ snils: 'СНИЛС — 11 цифр' });
       cl.snils = g ? `${g.slice(0, 3)}-${g.slice(3, 6)}-${g.slice(6, 9)} ${g.slice(9)}` : '';
     }
+    if ('age_group' in d && !['adult', 'child'].includes(d.age_group)) throw invalid({ age_group: 'Выберите группу клиентов' });
+    if ('age_group' in d || 'birth_date' in d) cl.age_group_hint = d.age_group || clientAgeGroup(cl);
     if ('birth_date' in d) {
       cl.birth_date = parseDay(d, 'birth_date');
-      if (cl.birth_date && cl.birth_date > addMonths(todayStr(), -18 * 12)) throw invalid({ birth_date: 'Обучение только для взрослых: клиенту должно быть 18 лет' });
+      if (cl.birth_date && cl.birth_date > todayStr()) throw invalid({ birth_date: 'Дата рождения не может быть в будущем' });
     }
     for (const [f, map] of [['status', CL_STATUS], ['source', CL_SOURCE], ['education', CL_EDU]]) if (f in d) {
       if (!(d[f] in map)) throw invalid({ [f]: 'Неизвестное значение' });
@@ -780,6 +787,9 @@
   route('GET', 'crm/clients', (me, d, q) => {
     requireManager(me);
     let list = db.clients.slice().sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+    const group = q.get('age_group');
+    if (group && !['adult', 'child'].includes(group)) throw invalid({ age_group: 'Выберите группу клиентов' });
+    if (group) list = list.filter(c => clientAgeGroup(c) === group);
     const s = (q.get('q') || '').trim().toLowerCase();
     if (s) list = list.filter(c => [c.last_name, c.first_name, c.phone, c.email].some(v => (v || '').toLowerCase().includes(s))
       || [c.organization, ...clientContracts(c).map(k => k.organization)].some(o => o && get('organizations', o).name.toLowerCase().includes(s)));
@@ -803,8 +813,10 @@
   route('GET', 'crm/clients/:id', (me, d, q, id) => { requireManager(me); return clientFull(getClient(id)); });
   route('PATCH', 'crm/clients/:id', (me, d, q, id) => {
     requireManager(me);
-    const cl = getClient(id), old = cl.status, backup = JSON.stringify(cl);
-    try { applyClientFields(cl, d); } catch (e) { Object.assign(cl, JSON.parse(backup)); throw e; }
+    const cl = getClient(id), old = cl.status;
+    const edited = { ...cl };
+    applyClientFields(edited, d);
+    Object.assign(cl, edited);
     cl.updated_at = iso(now());
     if (cl.user) { const u = get('users', cl.user); Object.assign(u, { last_name: cl.last_name, first_name: cl.first_name, middle_name: cl.middle_name, phone: cl.phone, email: cl.email }); }
     if (old !== cl.status) crmEvent(cl.id, `Статус: ${CL_STATUS[old]} → ${CL_STATUS[cl.status]}`, me);

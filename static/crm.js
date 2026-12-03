@@ -34,17 +34,31 @@ async function downloadCsv(kind, params = '') {
 }
 
 // ---------- Клиенты ----------
+const ageGroups = { adult: 'Взрослые', child: 'Дети' };
+let clientSegment = 'adult';
+let clientViewRequest = 0;
+
+function selectSegment(group) {
+  clientSegment = group;
+  document.querySelectorAll('[data-segment]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.segment === group));
+  });
+  document.getElementById('toggleNewClient').textContent = group === 'child' ? '+ Добавить ребёнка' : '+ Добавить взрослого';
+}
+
 async function loadClients() {
-  await crmRefs();
+  const request = ++clientViewRequest;
   const box = document.getElementById('clientsBox');
   document.getElementById('clientCard').hidden = true;
   document.getElementById('clientList').hidden = false;
   const f = document.getElementById('clientFilters');
-  const q = new URLSearchParams();
+  const q = new URLSearchParams({ age_group: clientSegment });
   if (f.q.value.trim()) q.set('q', f.q.value.trim());
   if (f.status.value) q.set('status', f.status.value);
   if (f.debt.checked) q.set('debt', '1');
-  const list = await api('crm/clients?' + q);
+  box.textContent = 'Загрузка…';
+  const [list] = await Promise.all([api('crm/clients?' + q), crmRefs()]);
+  if (request !== clientViewRequest) return;
   box.innerHTML = list.length ? `
     <div class="card table-wrap"><table class="clickable">
       <thead><tr><th>Клиент</th><th>Статус</th><th>Откуда</th><th>Обучение</th><th>Оплачено</th><th>Долг</th><th>Ответственный</th></tr></thead>
@@ -67,18 +81,21 @@ async function loadClients() {
 }
 
 async function openClient(id) {
+  const request = ++clientViewRequest;
   const [c, courseList, teachers, groupList] = await Promise.all([api('crm/clients/' + id), api('admin/courses'),
     api('admin/users?role=teacher'), api('admin/groups')]);
+  if (request !== clientViewRequest) return;
+  selectSegment(c.age_group);
   document.getElementById('clientList').hidden = true;
   const box = document.getElementById('clientCard');
   box.hidden = false;
   const teacherOpts = '<option value="">— не назначен —</option>' + teachers.filter(t => t.is_active).map(t => `<option value="${t.id}">${esc(t.full_name)}</option>`).join('');
   const groupOpts = '<option value="">— без группы —</option>' + groupList.filter(g => !g.archived).map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
   box.innerHTML = `
-    <button class="secondary small back" id="backClients">← Все клиенты</button>
+    <button class="secondary small back" id="backClients">← ${ageGroups[c.age_group]}</button>
     <div class="client-head">
       <div><h2>${esc(c.full_name)}</h2>
-        <div class="meta">${esc(c.source_label)} · добавлен ${dayStr(c.created_at)} · ответственный: ${esc(c.manager ? c.manager.name : 'не назначен')}</div></div>
+        <div class="meta">${ageGroups[c.age_group]} · ${esc(c.source_label)} · добавлен ${dayStr(c.created_at)} · ответственный: ${esc(c.manager ? c.manager.name : 'не назначен')}</div></div>
       <label class="status-pick">Статус <select id="clientStatus">${options(CLIENT_STATUS, c.status)}</select></label>
     </div>
     <div class="grid3 crm-stats">
@@ -94,6 +111,7 @@ async function openClient(id) {
           <label>Фамилия <input name="last_name" value="${esc(c.last_name)}" required></label>
           <label>Имя <input name="first_name" value="${esc(c.first_name)}" required></label>
           <label>Отчество <input name="middle_name" value="${esc(c.middle_name)}"></label>
+          <label>Группа без даты рождения <select name="age_group" ${c.birth_date ? 'disabled' : ''}>${options(ageGroups, c.age_group)}</select></label>
           <label>Дата рождения <input name="birth_date" type="date" value="${esc(c.birth_date || '')}"></label>
           <label>Телефон <input name="phone" value="${esc(c.phone)}"></label>
           <label>E-mail <input name="email" type="email" value="${esc(c.email)}"></label>
@@ -159,7 +177,9 @@ async function openClient(id) {
     await api('crm/clients/' + id, { method: 'PATCH', body: { status: e.target.value } });
     toast('Статус изменён'); openClient(id);
   });
-  document.getElementById('clientEdit').onsubmit = safe(async e => {
+  const edit = document.getElementById('clientEdit');
+  edit.birth_date.oninput = () => { edit.age_group.disabled = Boolean(edit.birth_date.value); };
+  edit.onsubmit = safe(async e => {
     e.preventDefault();
     const d = formData(e.target);
     d.consent_pd = !!e.target.consent_pd?.checked;
@@ -311,6 +331,15 @@ async function loadFinance() {
 
 function setupCrm(me) {
   crmMe = me;
+  selectSegment(clientSegment);
+  document.querySelectorAll('[data-segment]').forEach(button => {
+    button.onclick = safe(async () => {
+      if (button.dataset.segment === clientSegment) return;
+      selectSegment(button.dataset.segment);
+      document.getElementById('newClientForm').hidden = true;
+      await loadClients();
+    });
+  });
   document.getElementById('clientFilters').onsubmit = safe(async e => { e.preventDefault(); await loadClients(); });
   document.getElementById('clientFilters').status.innerHTML = '<option value="">Все статусы</option>' + options(CLIENT_STATUS, '');
   document.getElementById('clientFilters').status.onchange = safe(loadClients);
@@ -320,6 +349,7 @@ function setupCrm(me) {
   document.getElementById('newClientForm').onsubmit = safe(async e => {
     e.preventDefault();
     const d = formData(e.target);
+    d.age_group = clientSegment;
     d.consent_pd = e.target.consent_pd.checked;
     const c = await api('crm/clients', { method: 'POST', body: d });
     e.target.reset(); e.target.hidden = true;
