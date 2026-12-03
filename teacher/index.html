@@ -4,17 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Демо · Кабинет преподавателя — «Точка Роста»</title>
-  <script src="../static/theme.js?v=49940e0dbc37"></script>
+  <script src="../static/theme.js?v=9c695bbc6170"></script>
   <link rel="stylesheet" href="../static/style.css?v=6385565693f6">
+  <link rel="stylesheet" href="../static/glass.css?v=1825e19661f5">
   <link rel="stylesheet" href="../static/demo.css?v=737cd38361d1">
 </head>
 <body>
   <header>
     <div class="logo"><img src="../static/logo.png" alt="Учебный центр «Точка Роста»"><span class="logo-tag">Преподаватель</span></div>
-    <div class="user"><div class="theme-picker" role="group" aria-label="Тема оформления">
+    <div class="user"><div class="appearance-tools"><div class="theme-picker" role="group" aria-label="Тема оформления">
         <button type="button" data-theme-choice="light" title="Светлая тема"><span aria-hidden="true">☼</span> Светлая</button>
         <button type="button" data-theme-choice="dark" title="Тёмная тема"><span aria-hidden="true">☾</span> Тёмная</button>
-      </div><button type="button" class="secondary help-trigger" data-guide="teacher" aria-haspopup="dialog" aria-controls="platformGuide">Помощь и обучение</button><span id="userName"></span><button class="secondary" id="logout">Выйти</button></div>
+      </div>
+      <button class="material-switch" type="button" role="switch" aria-checked="false" data-glass-toggle title="Стеклянное оформление"><span class="material-track" aria-hidden="true"></span>Стекло</button>
+    </div><button type="button" class="secondary help-trigger" data-guide="teacher" aria-haspopup="dialog" aria-controls="platformGuide">Помощь и обучение</button><span id="userName"></span><button class="secondary" id="logout">Выйти</button></div>
   </header>
 
   <nav>
@@ -54,11 +57,11 @@
     </section>
   </main>
 
-  <script src="../static/demo-api.js?v=9a514ea3dc9b"></script>
+  <script src="../static/demo-api.js?v=1ca2913afb9e"></script>
   <script src="../static/api.js?v=8c7281f9f167"></script>
   <script src="../static/tour.js?v=ee65cfb8d14f"></script>
   <script src="../static/cabinet-tour.js?v=5a8da2b644d0"></script>
-  <script src="../static/guide.js?v=0a96c8d3e0eb"></script>
+  <script src="../static/guide.js?v=2c18d337f28d"></script>
   <script src="../static/quizzes.js?v=6be2a6fdc719"></script>
   <script src="../static/teacher.js?v=29ad32acbb04"></script>
 </body>

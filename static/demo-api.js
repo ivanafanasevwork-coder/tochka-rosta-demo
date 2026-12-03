@@ -89,8 +89,11 @@
   const shortName = u => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username;
   const isManager = u => u.role === 'admin' || u.role === 'superadmin';
   const person = id => { const u = get('users', id); return u ? { id: u.id, name: fullName(u) } : null; };
+  const assignedStaffRole = u => (db.staffRoles || []).find(r => r.id === u.staff_role_id);
+  const effectiveGrants = u => u.staff_role_id ? (assignedStaffRole(u)?.crm_access || {}) : (u.crm_access || {});
   const userJson = u => ({ id: u.id, username: u.username, full_name: fullName(u), short_name: shortName(u), first_name: u.first_name,
-    last_name: u.last_name, role: u.role, role_label: ROLE[u.role], is_active: u.is_active, email: u.email, phone: u.phone, last_login: u.last_login, ...(u.role === 'employee' ? {crm_access: u.crm_access || {}} : {}) });
+    last_name: u.last_name, role: u.role, role_label: ROLE[u.role], is_active: u.is_active, email: u.email, phone: u.phone, last_login: u.last_login, ...(u.role === 'employee' ? {crm_access:effectiveGrants(u), job_title:u.job_title || '',
+      staff_role_id:u.staff_role_id || null, staff_role_name:assignedStaffRole(u)?.name || ''} : {}) });
   const effectiveTeacher = e => e.teacher || (e.group ? (get('groups', e.group) || {}).teacher || null : null);
   const isOpen = e => { const n = now(); return e.status === 'active' && new Date(e.access_from) <= n && (!e.access_until || n < new Date(e.access_until)); };
   const lessonCourse = l => get('modules', l.module).course;
@@ -267,7 +270,7 @@
   const scopes = ['clients', 'finance', 'courses', 'groups', 'enroll', 'audit'];
   function requireManager(u, section, write = false) {
     if (isManager(u)) return;
-    const access = u.role === 'employee' && scopes.includes(section) && u.crm_access?.[section];
+    const access = u.role === 'employee' && scopes.includes(section) && effectiveGrants(u)[section];
     if (access !== 'edit' && (write || access !== 'read')) throw denied();
   }
   function cleanGrants(value) {
@@ -275,6 +278,26 @@
         Object.entries(value).some(([k,v]) => !scopes.includes(k) || !['read','edit'].includes(v) || (k === 'audit' && v !== 'read')))
       throw invalid({crm_access:'Выберите доступные разделы и уровни доступа.'});
     return {...value};
+  }
+  function staffText(value, field, required) {
+    if (typeof value !== 'string' || value.trim().length > 120 || (required && !value.trim()))
+      throw invalid({[field]:'Введите название длиной до 120 символов.'});
+    return value.trim();
+  }
+  function staffSettings(data, current) {
+    const result = {};
+    if ('job_title' in data) result.job_title = staffText(data.job_title, 'job_title', false);
+    const hasRole = 'staff_role_id' in data;
+    const id = hasRole ? data.staff_role_id : current?.staff_role_id;
+    if (id != null) {
+      if (!(db.staffRoles || []).some(r => r.id === id)) throw invalid({staff_role_id:'Роль не найдена.'});
+      if ('crm_access' in data) throw invalid({crm_access:'Права назначенной роли изменяются в разделе «Роли доступа».'});
+      if (hasRole) Object.assign(result, {staff_role_id:id, crm_access:{}});
+    } else {
+      if ('crm_access' in data || !current || current.staff_role_id) result.crm_access = cleanGrants(data.crm_access);
+      if (hasRole) result.staff_role_id = null;
+    }
+    return result;
   }
   function employeeLogin(value) {
     if (!/^[\p{L}\p{N}_@.+-]{1,150}$/u.test(value)) throw invalid({username:'Проверьте написание логина.'});
@@ -340,10 +363,35 @@
       if (isManager(me)) roles.push('parent');
     }
     return {users:db.users.filter(u => u.is_active && (roles.includes(u.role) ||
-      (section === 'clients' && u.role === 'employee' && u.crm_access?.clients))).map(u =>
+      (section === 'clients' && u.role === 'employee' && effectiveGrants(u).clients))).map(u =>
       ({id:u.id, role:u.role, username:u.username, full_name:fullName(u), is_active:true})),
       groups:section === 'groups' ? [] : db.groups.filter(g => !g.archived).map(({id,name}) => ({id,name})),
       courses:section === 'groups' ? [] : db.courses.map(({id,title,status,price}) => ({id,title,status,price}))};
+  });
+
+  route('GET', 'admin/staff-roles', me => {
+    requireManager(me);
+    return [...(db.staffRoles || [])].sort((a,b) => a.name.localeCompare(b.name,'ru'));
+  });
+  function saveStaffRole(me, data, current) {
+    const name = staffText('name' in data ? data.name : current?.name, 'name', true).replace(/\s+/g, ' ');
+    const access = cleanGrants('crm_access' in data ? data.crm_access : current?.crm_access);
+    db.staffRoles ||= [];
+    if (db.staffRoles.some(r => r.id !== current?.id && r.name.toLowerCase() === name.toLowerCase()))
+      throw invalid({name:'Роль с таким названием уже есть.'});
+    const saved = current ? Object.assign(current, {name, crm_access:access}) : insert('staffRoles', {name, crm_access:access});
+    audit(me, current ? 'staff_role.update' : 'staff_role.create', 'StaffRole', saved.id, {name, crm_access:access});
+    return current ? saved : [201, saved];
+  }
+  route('POST', 'admin/staff-roles', (me, data) => {
+    requireManager(me);
+    return saveStaffRole(me, data);
+  });
+  route('PATCH', 'admin/staff-roles/:id', (me, data, q, id) => {
+    requireManager(me);
+    const current = (db.staffRoles || []).find(r => r.id === Number(id));
+    if (!current) throw notFound();
+    return saveStaffRole(me, data, current);
   });
 
   route('GET', 'admin/users', (me, d, q) => {
@@ -365,11 +413,11 @@
     if (role === 'employee') {
       if (typeof password !== 'string' || !password.trim()) throw invalid({password:'Задайте пароль'});
       employeeLogin(username);
-      credentials = {is_active:d.is_active === undefined || d.is_active === true, crm_access:cleanGrants(d.crm_access), verifier:await employeeVerifier(password)};
+      credentials = {is_active:d.is_active === undefined || d.is_active === true, ...staffSettings(d), verifier:await employeeVerifier(password)};
     }
     const u = insert('users', { username, role, first_name, last_name: field(d, 'last_name', false), middle_name: '', email: field(d, 'email', false),
       phone: field(d, 'phone', false), is_active: true, ...credentials, last_login: null });
-    audit(me, 'user.create', 'User', u.id, {role, ...(u.crm_access ? {crm_access:u.crm_access} : {})});
+    audit(me, 'user.create', 'User', u.id, {role, ...(u.role === 'employee' ? {crm_access:effectiveGrants(u), staff_role_id:u.staff_role_id || null} : {})});
     return [201, userJson(u)];
   });
   route('PATCH', 'admin/users/:id', async (me, d, q, id) => {
@@ -378,7 +426,7 @@
     if ((u.role === 'superadmin' || u.role === 'admin') && me.role !== 'superadmin') throw denied('Менять администраторов может только суперадминистратор');
     const changes = {}, update = {};
     if (u.role === 'employee') {
-      if ('crm_access' in d) changes.crm_access = cleanGrants(d.crm_access);
+      Object.assign(changes, staffSettings(d, u));
       if ('username' in d) {
         changes.username = employeeLogin(field(d,'username').toLowerCase());
         if (db.users.some(x => x.id !== u.id && x.username === changes.username)) throw invalid({username:'Такой логин уже есть'});

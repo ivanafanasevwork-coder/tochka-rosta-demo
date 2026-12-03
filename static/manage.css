@@ -182,3 +182,14 @@
 .crm-readonly #builder :is(form, #publishBtn, [data-del]),
 [data-role="employee"] :is(#guardianForm,[data-unlink],#accountForm),
 [data-role="employee"] h3:has(+ #accountForm) { display: none; }
+
+.staff-role-catalog { margin-top: 18px; }
+.staff-role-catalog summary { font-weight: 650; cursor: pointer; color: var(--green-d); }
+.staff-role-catalog > button { margin: 14px 0 7px; }
+.staff-role-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding: 12px 0; }
+.staff-role-row strong, #employeeList td { overflow-wrap: anywhere; }
+.staff-role-row button { flex: none; }
+.staff-role-picker { display: grid; justify-items: start; align-content: start; gap: 6px; min-width: 0; }
+.staff-role-picker label { width: 100%; }
+.crm-identity, .crm-identity div { min-width: 0; }
+#crmRole { max-width: 28ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

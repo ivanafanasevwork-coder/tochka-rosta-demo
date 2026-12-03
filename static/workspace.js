@@ -30,7 +30,9 @@ async function loadCrmOverview() {
 function setupCrmWorkspace(user) {
   const name = user.full_name || user.short_name || user.username;
   document.getElementById('userName').textContent = name;
-  document.getElementById('crmRole').textContent = user.role_label;
+  const roleLabel = [...new Set([user.job_title, user.staff_role_name].filter(Boolean))].join(' · ') || user.role_label;
+  const profileRole = document.getElementById('crmRole');
+  profileRole.textContent = profileRole.title = roleLabel;
   document.getElementById('crmAvatar').textContent = crmInitials(name);
   const now = new Date();
   const date = document.getElementById('crmDate');

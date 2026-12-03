@@ -4,9 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Демо · Администрирование — «Точка Роста»</title>
-  <script src="../static/theme.js?v=49940e0dbc37"></script>
+  <script src="../static/theme.js?v=9c695bbc6170"></script>
   <link rel="stylesheet" href="../static/style.css?v=6385565693f6">
-  <link rel="stylesheet" href="../static/manage.css?v=db5ce1d63493">
+  <link rel="stylesheet" href="../static/manage.css?v=36eac1dea7bb">
+  <link rel="stylesheet" href="../static/glass.css?v=1825e19661f5">
   <link rel="stylesheet" href="../static/demo.css?v=737cd38361d1">
 </head>
 <body class="crm-page">
@@ -62,9 +63,11 @@
           <div class="crm-matches" id="crmMatches" hidden></div>
         </form>
         <div class="crm-account">
-          <div class="theme-picker" role="group" aria-label="Тема оформления">
+          <div class="appearance-tools"><div class="theme-picker" role="group" aria-label="Тема оформления">
             <button type="button" data-theme-choice="light" title="Светлая тема" aria-label="Светлая тема"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-sun"/></svg></button>
             <button type="button" data-theme-choice="dark" title="Тёмная тема" aria-label="Тёмная тема"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-moon"/></svg></button>
+          </div>
+            <button class="material-switch" type="button" role="switch" aria-checked="false" data-glass-toggle title="Стеклянное оформление"><span class="material-track" aria-hidden="true"></span>Стекло</button>
           </div>
           <div class="crm-identity"><span id="crmAvatar" aria-hidden="true"></span><div><strong id="userName"></strong><span id="crmRole"></span></div></div>
           <button type="button" class="crm-logout" id="logout" title="Выйти" aria-label="Выйти"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-logout"/></svg></button>
@@ -206,6 +209,11 @@
       <div class="row crm-toolbar"><h2 id="staffTitle">Сотрудники</h2>
         <button type="button" class="crm-add" id="newEmployee">+ Добавить сотрудника</button></div>
       <div id="employeeList"></div>
+      <details class="card staff-role-catalog" id="staffRoleCatalog">
+        <summary>Роли доступа</summary>
+        <button type="button" class="secondary small" id="newStaffRole">+ Создать роль</button>
+        <div id="staffRoleList"></div>
+      </details>
     </section>
 
     <!-- Пользователи -->
@@ -260,22 +268,37 @@
         <label>Фамилия<input name="last_name" maxlength="150"></label>
         <label>Логин<input name="username" required maxlength="150" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
         <label><span id="employeePasswordLabel">Пароль</span><input type="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="От 8 символов"></label>
+        <label>Должность<input name="job_title" maxlength="120" placeholder="Например, старший методист"></label>
+        <div class="staff-role-picker"><label>Роль доступа<select name="staff_role_id"></select></label>
+          <button type="button" class="secondary small" id="createRoleForEmployee">+ Создать роль</button></div>
       </div>
-      <fieldset class="staff-perms"><legend>Доступ к разделам</legend><div id="employeeGrants"></div></fieldset>
+      <fieldset class="staff-perms" id="employeeAccess"><legend>Доступ к разделам</legend><div id="employeeGrants"></div></fieldset>
       <label class="check staff-active"><input type="checkbox" name="is_active" checked> Разрешить вход в CRM</label>
       <p class="error" role="alert" id="employeeError"></p>
       <div class="staff-footer"><button type="submit">Сохранить</button></div>
     </form>
   </dialog>
 
-  <script src="../static/demo-api.js?v=9a514ea3dc9b"></script>
+  <dialog id="staffRoleEditor" class="staff-dialog" aria-labelledby="staffRoleTitle">
+    <form id="staffRoleForm">
+      <div class="staff-dialog-head"><h2 id="staffRoleTitle">Новая роль</h2>
+        <button type="button" class="secondary small" data-close-role>Закрыть</button></div>
+      <div class="staff-fields"><label>Название роли<input name="role_name" required maxlength="120" placeholder="Например, методист"></label></div>
+      <fieldset class="staff-perms"><legend>Права роли</legend><div id="staffRoleGrants"></div></fieldset>
+      <p class="meta" id="staffRoleImpact" hidden></p>
+      <p class="error" role="alert" id="staffRoleError"></p>
+      <div class="staff-footer"><button type="submit">Сохранить роль</button></div>
+    </form>
+  </dialog>
+
+  <script src="../static/demo-api.js?v=1ca2913afb9e"></script>
   <script src="../static/api.js?v=8c7281f9f167"></script>
   <script src="../static/tour.js?v=ee65cfb8d14f"></script>
   <script src="../static/crm-tour.js?v=3c6d5c166c27"></script>
-  <script src="../static/guide.js?v=0a96c8d3e0eb"></script>
+  <script src="../static/guide.js?v=2c18d337f28d"></script>
   <script src="../static/crm.js?v=0d1d138cf84b"></script>
-  <script src="../static/workspace.js?v=0619f23fafdf"></script>
-  <script src="../static/employees.js?v=d35ca6f740fa"></script>
+  <script src="../static/workspace.js?v=e31e2ab76f4d"></script>
+  <script src="../static/employees.js?v=8667ebe65ef1"></script>
   <script src="../static/manage.js?v=04a423432edd"></script>
 </body>
 </html>
