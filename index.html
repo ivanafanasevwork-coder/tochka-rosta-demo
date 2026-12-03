@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Демо · Вход — Учебный центр «Точка Роста»</title>
+  <link rel="stylesheet" href="static/style.css">
+  <link rel="stylesheet" href="static/demo.css">
+</head>
+<body class="login-page">
+  <form class="login-card" id="loginForm">
+    <img class="login-logo" src="static/logo.png" alt="Учебный центр «Точка Роста»">
+    <h1>Учебная платформа</h1>
+    <p class="sub">Дистанционное обучение · вход в личный кабинет</p>
+
+    <label for="login">Логин</label>
+    <input id="login" autocomplete="username" required>
+
+    <label for="password">Пароль</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+
+    <button type="submit">Войти</button>
+    <div class="error" id="error"></div>
+    <div class="demo-accounts">
+      <p>Демо-аккаунты, пароль у всех <code>tochka-demo-2026</code>. Нажмите, чтобы подставить:</p>
+      <button type="button" data-login="admin"><b>admin</b> — администратор</button><button type="button" data-login="viktor"><b>viktor</b> — преподаватель</button><button type="button" data-login="oleg"><b>oleg</b> — ученик (преподаватель Дмитрий)</button><button type="button" data-login="ivan"><b>ivan</b> — ученик (преподаватель Виктор)</button><button type="button" data-login="petrova"><b>petrova</b> — родитель Анны</button><button type="button" data-login="owner"><b>owner</b> — владелец</button>
+    </div>
+    <script>
+      document.querySelectorAll('[data-login]').forEach(b => b.onclick = () => {
+        document.getElementById('login').value = b.dataset.login;
+        document.getElementById('password').value = 'tochka-demo-2026';
+      });
+    </script>
+  </form>
+
+  <script src="static/demo-api.js"></script>
+  <script src="static/api.js"></script>
+  <script>
+    (async () => {
+      await api('auth/csrf');
+      // Уже вошли — сразу в свой кабинет
+      const r = await fetch('/api/auth/me', { credentials: 'same-origin' });
+      if (r.ok) { const me = await r.json(); location.href = HOME[me.role]; }
+    })();
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const error = document.getElementById('error');
+      error.textContent = '';
+      try {
+        const me = await api('auth/login', { method: 'POST', body: {
+          username: document.getElementById('login').value,
+          password: document.getElementById('password').value,
+        } });
+        location.href = HOME[me.role];
+      } catch (err) {
+        error.textContent = /throttled|запрос был проигнорирован/i.test(err.message)
+          ? 'Слишком много попыток. Подождите минуту и попробуйте снова' : err.message;
+      }
+    });
+  </script>
+</body>
+</html>
