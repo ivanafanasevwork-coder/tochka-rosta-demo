@@ -7,7 +7,6 @@ async function loadRefs() {
   const byRole = role => users.filter(u => u.role === role && u.is_active)
     .map(u => `<option value="${u.id}">${esc(u.full_name)} (${esc(u.username)})</option>`).join('');
   document.querySelectorAll('.sel-student').forEach(s => s.innerHTML = byRole('student'));
-  document.querySelectorAll('.sel-parent').forEach(s => s.innerHTML = byRole('parent'));
   document.querySelectorAll('.sel-teacher').forEach(s => s.innerHTML = opts(byRole('teacher'), '— не назначен —'));
   document.querySelectorAll('.sel-group').forEach(s => s.innerHTML = opts(groups.filter(g => !g.archived)
     .map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join(''), '— без группы —'));
@@ -203,8 +202,6 @@ function bindForm(id, path, done, transform = d => d) {
     bindForm('courseForm', 'admin/courses', async r => { toast('Курс создан'); await loadCourses(); openBuilder(r.id); });
     bindForm('enrollForm', 'admin/enrollments', async () => { toast('Ученик зачислен, доступ открыт'); await loadEnrollments(); });
     bindForm('userForm', 'admin/users', async r => { toast('Пользователь создан: ' + r.username); await loadUsers(); });
-    bindForm('guardForm', 'admin/guardianships', async () => { toast('Ребёнок привязан к родителю'); },
-             d => ({ ...d, consent: d.consent === '1' }));
     bindForm('groupForm', 'admin/groups', async () => { toast('Группа создана'); await loadGroups(); });
     await loadCourses();
   } catch (e) { toast(e.message, true); }

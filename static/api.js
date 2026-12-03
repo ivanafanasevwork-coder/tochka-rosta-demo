@@ -1,5 +1,5 @@
 // Общие функции всех страниц: запросы к API, шапка, вкладки, форматирование
-const HOME = { superadmin: BASE + 'manage/', admin: BASE + 'manage/', teacher: BASE + 'teacher/', student: BASE + 'student/', parent: BASE + 'parent/' };
+const HOME = { superadmin: BASE + 'manage/', admin: BASE + 'manage/', teacher: BASE + 'teacher/', student: BASE + 'student/' };
 
 function getCookie(name) {
   const m = document.cookie.match('(^|;)\\s*' + name + '=([^;]*)');
@@ -69,7 +69,7 @@ const fmtDateTime = iso => iso ? new Date(iso).toLocaleString('ru-RU', { day: 'n
 const badge = (status, label) => `<span class="badge st-${esc(status)}">${esc(label)}</span>`;
 const progressBar = pct => `<div class="progress"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>`;
 
-// История версий работы с проверками и файлами — одинаково у ученика, преподавателя и родителя
+// История версий работы с проверками и файлами — одинаково у ученика и преподавателя
 function versionsHtml(sub) {
   if (!sub || !sub.versions || !sub.versions.length) return '';
   return sub.versions.map(v => `

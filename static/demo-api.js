@@ -3,7 +3,7 @@
  * учёт просмотра видео). Данные хранятся в localStorage этого браузера и никуда не отправляются.
  * Это макет для показа, а не рабочая система: настоящая платформа — Django в папке backend. */
 (function () {
-  const DB_KEY = 'tochka-demo-db-v1', SESSION_KEY = 'tochka-demo-session';
+  const DB_KEY = 'tochka-demo-db-v2', SESSION_KEY = 'tochka-demo-session';
   const DEMO_PASSWORD = 'tochka-demo-2026';
   const DEMO_VIDEO = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4';
   const MAX_FILE = 1.5 * 1024 * 1024; // в демо файлы лежат в localStorage, поэтому лимит маленький
@@ -13,7 +13,7 @@
   const BASE = new URL('..', document.currentScript.src).href;
   window.BASE = BASE;
 
-  const ROLE = { superadmin: 'Суперадминистратор', admin: 'Администратор', teacher: 'Преподаватель', student: 'Ученик', parent: 'Родитель' };
+  const ROLE = { superadmin: 'Суперадминистратор', admin: 'Администратор', teacher: 'Преподаватель', student: 'Ученик' };
   const ACCESS = { all: 'Все уроки сразу', sequential: 'Последовательно', schedule: 'По расписанию' };
   const CSTATUS = { draft: 'Черновик', published: 'Опубликован', archived: 'В архиве' };
   const ESTATUS = { active: 'Обучается', suspended: 'Доступ приостановлен', finished: 'Завершил' };
@@ -28,7 +28,7 @@
 
   function seed() {
     const t = Date.now(), until = iso(t + 90 * DAY);
-    const db = { seq: {}, users: [], guardianships: [], groups: [], courses: [], modules: [], lessons: [], assignments: [],
+    const db = { seq: {}, users: [], groups: [], courses: [], modules: [], lessons: [], assignments: [],
       enrollments: [], progress: [], submissions: [], versions: [], attachments: [], reviews: [], audit: [] };
     const add = (table, obj) => { db.seq[table] = (db.seq[table] || 0) + 1; obj.id = db.seq[table]; db[table].push(obj); return obj; };
     const mk = (username, role, first_name, last_name, middle_name = '') => add('users', { username, role, first_name, last_name, middle_name,
@@ -40,8 +40,6 @@
     const ivan = mk('ivan', 'student', 'Иван', 'Петров');
     const anna = mk('anna', 'student', 'Анна', 'Петрова');
     const oleg = mk('oleg', 'student', 'Олег', 'Морозов');
-    const parent = mk('petrova', 'parent', 'Елена', 'Петрова');
-    add('guardianships', { parent: parent.id, child: anna.id, consent_at: iso(t), consent_document: 'demo' });
     const group = add('groups', { name: 'СВ-1', teacher: viktor.id, archived: false });
     const course = add('courses', { direction: 'Сварочное производство', title: 'Сварщик ручной дуговой сварки',
       description: 'Программа профессионального обучения: охрана труда, электротехника, РДС, контроль швов.',
@@ -106,7 +104,6 @@
   function visibleEnrollments(u) {
     if (isManager(u)) return db.enrollments.slice();
     if (u.role === 'teacher') return teacherEnrollments(u);
-    if (u.role === 'parent') { const kids = where('guardianships', g => g.parent === u.id).map(g => g.child); return where('enrollments', e => kids.includes(e.student)); }
     return where('enrollments', e => e.student === u.id);
   }
   const visibleSubmissions = u => { const ids = visibleEnrollments(u).map(e => e.id); return where('submissions', s => ids.includes(s.enrollment)); };
@@ -291,7 +288,7 @@
 
   route('GET', 'admin/users', (me, d, q) => {
     requireManager(me);
-    const order = ['superadmin', 'admin', 'teacher', 'student', 'parent'];
+    const order = ['superadmin', 'admin', 'teacher', 'student'];
     return db.users.filter(u => !q.get('role') || u.role === q.get('role'))
       .sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role) || a.last_name.localeCompare(b.last_name, 'ru') || a.username.localeCompare(b.username)).map(userJson);
   });
@@ -342,16 +339,6 @@
     const g = insert('groups', { name, teacher, archived: false });
     audit(me, 'group.create', 'StudyGroup', g.id);
     return [201, { id: g.id, name: g.name }];
-  });
-  route('POST', 'admin/guardianships', (me, d) => {
-    requireManager(me);
-    const p = get('users', d.parent), c = get('users', d.child);
-    if (!p || p.role !== 'parent' || !c || c.role !== 'student') throw notFound();
-    let g = db.guardianships.find(x => x.parent === p.id && x.child === c.id);
-    if (!g) g = insert('guardianships', { parent: p.id, child: c.id, consent_at: null, consent_document: '' });
-    if (d.consent && !g.consent_at) { g.consent_at = iso(now()); g.consent_document = String(d.consent_document || 'v1').slice(0, 100); }
-    audit(me, 'guardianship.link', 'Guardianship', g.id, { parent: p.id, child: c.id, consent: !!d.consent });
-    return [201, { id: g.id, consent_at: g.consent_at }];
   });
   route('GET', 'admin/audit', me => { requireManager(me); return db.audit.map(a => ({ at: a.at, actor: person(a.actor), action: a.action, object: a.object, details: a.details })); });
 
@@ -608,17 +595,6 @@
       return { enrollment_id: e.id, student: person(st.id), course: c.title, group: g ? g.name : null, last_login: st.last_login,
         progress: studentProgress(st.id, c), watched_minutes: Math.round(watched / 60), overdue, status_label: ESTATUS[e.status] };
     });
-  });
-
-  route('GET', 'parent/children', me => {
-    requireRoles(me, 'parent');
-    return where('guardianships', g => g.parent === me.id).map(g => ({ id: g.child, name: fullName(get('users', g.child)), consent_at: g.consent_at }));
-  });
-  route('GET', 'parent/children/:id', (me, d, q, id) => {
-    requireRoles(me, 'parent');
-    if (!db.guardianships.some(g => g.parent === me.id && g.child === Number(id))) throw notFound();
-    const child = get('users', id);
-    const data = studentOverview(child); data.last_login = child.last_login; return data;
   });
 
   // ---------- перехват fetch ----------
