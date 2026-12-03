@@ -22,30 +22,38 @@
   --orange-bg: #fbefda;
   --shadow: 0 4px 18px rgb(26 57 40 / 5%);
   --ring: #3b8060;
+  --login-glow: var(--green-bg);
+  --brand-panel: #193e32;
+  --brand-rule: #99ca95;
+  --course-glow: #345f45;
   --radius: 18px;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #101a18;
-  --surface: #192724;
-  --inset: #20312d;
-  --text: #edf4ed;
-  --muted: #adc1b5;
-  --line: #354b42;
-  --edge: #698678;
-  --green: #a8dba6;
-  --on-green: #112c21;
-  --green-h: #bce9b9;
-  --green-d: #a8dba6;
-  --green-bg: #283e31;
-  --dark: #193b31;
-  --dark-2: #294139;
+  --bg: #0c172a;
+  --surface: #15243b;
+  --inset: #1c304b;
+  --text: #eff5ff;
+  --muted: #b0bfd3;
+  --line: #354a67;
+  --edge: #6b829f;
+  --green: #78e2a8;
+  --on-green: #082a1e;
+  --green-h: #a0f1c3;
+  --green-d: #78e2a8;
+  --green-bg: #193b35;
+  --dark: #162b49;
+  --dark-2: #213856;
   --red: #ffadb4;
   --red-bg: #482c32;
   --orange: #f2c189;
   --orange-bg: #3c3426;
   --shadow: 0 4px 20px rgb(0 0 0 / 10%);
-  --ring: #abd9ab;
+  --ring: #88ecb4;
+  --login-glow: #203859;
+  --brand-panel: #192f50;
+  --brand-rule: var(--green);
+  --course-glow: #264865;
 }
 
 [hidden] { display: none !important; }
@@ -94,7 +102,7 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--g
 .login-page {
   display: grid; justify-items: center; align-content: safe center;
   padding: clamp(20px, 5vw, 64px) 16px;
-  background: radial-gradient(ellipse at 18% 7%, var(--green-bg), transparent 54%), var(--bg);
+  background: radial-gradient(ellipse at 18% 7%, var(--login-glow), transparent 54%), var(--bg);
 }
 .login-card {
   width: min(100%, 440px); padding: 0 clamp(20px, 5vw, 36px) 30px;
@@ -104,8 +112,8 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--g
 }
 .login-brand {
   margin: 0 calc(-1 * clamp(20px, 5vw, 36px)) 20px; padding: 20px 36px;
-  background: repeating-radial-gradient(ellipse at 125% 160%, transparent 0 15px, rgb(164 220 161 / 17%) 16px 17px, transparent 18px 29px), #193e32;
-  border-bottom: 3px solid #99ca95;
+  background: repeating-radial-gradient(ellipse at 125% 160%, transparent 0 15px, rgb(164 220 161 / 17%) 16px 17px, transparent 18px 29px), var(--brand-panel);
+  border-bottom: 3px solid var(--brand-rule);
 }
 .login-logo { display: block; width: 152px; }
 .login-logo, [data-theme="dark"] .logo img { filter: invert(1) hue-rotate(168deg) saturate(.65) brightness(1.55); }
@@ -293,7 +301,7 @@ td.actions button { margin: 2px 0 2px 4px; }
 .stat { font-family: Montserrat, sans-serif; font-size: 28px; font-weight: 800; }
 .progress { height: 10px; background: var(--line); border-radius: 10px; overflow: hidden; margin: 10px 0 6px; }
 .progress > i { display: block; height: 100%; background: var(--green); border-radius: 10px; }
-.continue { background: radial-gradient(ellipse at top right, #345f45, transparent 70%), var(--dark); color: #f2f8ee; }
+.continue { background: radial-gradient(ellipse at top right, var(--course-glow), transparent 70%), var(--dark); color: #f2f8ee; }
 .continue .meta { color: #b9c2b1; }
 .continue h3 { font-size: 20px; margin: 6px 0 12px; }
 .module-title { font-size: 15px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin: 18px 0 8px; }
