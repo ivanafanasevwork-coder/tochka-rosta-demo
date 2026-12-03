@@ -432,3 +432,41 @@ nav button { border-radius: 12px; }
 .client-segments button { padding: 8px 20px; border-radius: 12px; background: transparent; color: var(--muted); }
 .client-segments button:hover { color: var(--green-d); }
 .client-segments [aria-pressed="true"] { background: var(--green); color: var(--on-green); }
+
+#parentSelector { margin: 16px 0; }
+#parentSelector select { max-width: 100%; }
+#familyContent h2 { margin-top: 24px; }
+#familyContent details { margin-top: 12px; }
+#familyContent summary { color: var(--green-d); cursor: pointer; }
+
+.quiz-question {
+  border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+  min-width: 0; margin: 18px 0;
+}
+.quiz-question legend { padding: 0 6px; font-weight: 650; overflow-wrap: anywhere; }
+.quiz-option, .quiz-actions { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+.quiz-option { overflow-wrap: anywhere; }
+.quiz-option input[type=radio] { width: 18px; height: 18px; flex: none; accent-color: var(--green); }
+.quiz-option input[type=text] { flex: 1; min-width: 0; }
+.quiz-actions { flex-wrap: wrap; margin-top: 16px; }
+.quiz-card summary { cursor: pointer; color: var(--green-d); font-weight: 650; }
+.quiz-card h3 { overflow-wrap: anywhere; }
+
+#journalPicker { display: grid; gap: 6px; max-width: 36rem; margin-bottom: 16px; }
+#journalQuiz { width: 100%; }
+#journalRows .table-wrap { margin-top: 12px; }
+
+.journal-roster button { display: block; margin-top: 6px; }
+.journal-history h3 { margin: 16px 0 12px; }
+.journal-history summary { cursor: pointer; }
+.journal-history ol { padding-left: 24px; overflow-wrap: anywhere; }
+.journal-history li { margin-top: 14px; }
+.journal-history li p { margin-top: 4px; }
+
+.quiz-image { display: block; max-width: min(100%, 36rem); max-height: 24rem; object-fit: contain; margin: 12px 0; }
+.question-inputs { margin: 12px 0; }
+.quiz-question select, .quiz-question textarea, .journal-history form input { display: block; max-width: 100%; margin: 5px 0 10px; }
+.quiz-option input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--green); flex: none; }
+.quiz-card .timer { font-variant-numeric: tabular-nums; font-weight: 650; }
+.quiz-card ol { padding-left: 24px; }
+.quiz-card li { margin: 8px 0; }

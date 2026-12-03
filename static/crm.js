@@ -82,8 +82,8 @@ async function loadClients() {
 
 async function openClient(id) {
   const request = ++clientViewRequest;
-  const [c, courseList, teachers, groupList] = await Promise.all([api('crm/clients/' + id), api('admin/courses'),
-    api('admin/users?role=teacher'), api('admin/groups')]);
+  const [c, courseList, teachers, groupList, parents] = await Promise.all([api('crm/clients/' + id), api('admin/courses'),
+    api('admin/users?role=teacher'), api('admin/groups'), api('admin/users?role=parent')]);
   if (request !== clientViewRequest) return;
   selectSegment(c.age_group);
   document.getElementById('clientList').hidden = true;
@@ -131,6 +131,17 @@ async function openClient(id) {
         </form>
       </div>
       <div>
+        ${c.age_group === 'child' || c.guardians.length ? `<h3 class="sub-h">Доступ родителей</h3>
+          <div class="card">
+            ${c.guardians.map(p => `<div class="row"><span>${esc(p.name)} · ${esc(p.username)}</span>
+              <button type="button" class="secondary small" data-unlink="${p.id}">Отозвать доступ</button></div>`).join('')}
+            ${c.age_group === 'child' ? `<form id="guardianForm" class="inline-form">
+              <select name="parent" aria-label="Родитель" required><option value="">Выберите родителя</option>
+                ${parents.filter(p => p.is_active && !c.guardians.some(g => g.id === p.id)).map(p =>
+                  `<option value="${p.id}">${esc(p.full_name)} · ${esc(p.username)}</option>`).join('')}</select>
+              <button type="submit" class="small">Открыть доступ</button></form>
+              <p class="meta">Аккаунт родителя создаётся в разделе «Пользователи».</p>` : ''}
+          </div>` : ''}
         <h3 class="sub-h">Учётная запись ученика</h3>
         ${c.account ? `<div class="card"><div>Логин <code>${esc(c.account.username)}</code> ${c.account.is_active ? '' : badge('rejected', 'заблокирован')}</div>
             <div class="meta">Последний вход: ${fmtDateTime(c.account.last_login)}</div></div>`
@@ -187,6 +198,16 @@ async function openClient(id) {
     await api('crm/clients/' + id, { method: 'PATCH', body: d });
     toast('Карточка сохранена'); openClient(id);
   });
+  const changeGuardian = async (action, parent) => {
+    await api('crm/clients/' + id + '/guardians', { method: 'POST', body: { action, parent } });
+    await openClient(id);
+  };
+  const guardian = document.getElementById('guardianForm');
+  if (guardian) guardian.onsubmit = safe(async e => {
+    e.preventDefault();
+    await changeGuardian('link', Number(guardian.elements.parent.value));
+  });
+  box.querySelectorAll('[data-unlink]').forEach(b => b.onclick = safe(() => changeGuardian('unlink', Number(b.dataset.unlink))));
   const acc = document.getElementById('accountForm');
   if (acc) acc.onsubmit = safe(async e => {
     e.preventDefault();

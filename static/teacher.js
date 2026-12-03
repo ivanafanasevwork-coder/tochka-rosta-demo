@@ -71,10 +71,144 @@ async function loadStudents() {
     </table></div>` : '<div class="card empty">За вами пока не закреплены ученики</div>';
 }
 
+const journalQuiz = document.getElementById('journalQuiz');
+const journalPicker = document.getElementById('journalPicker');
+const journalRows = document.getElementById('journalRows');
+let journalRequest = 0;
+
+function attemptAnswers(questions, answers) {
+  return questions.map((question, index) => {
+    const selected = answers[index];
+    const correct = selected === question.correct;
+    return `<li><p><strong>${esc(question.text)}</strong>
+      ${badge(correct ? 'accepted' : 'needs_work', correct ? 'Верно' : 'Ошибка')}</p>
+      <p>Ответ ученика: ${esc(question.choices[selected])}</p>
+      ${correct ? '' : `<p>Правильный ответ: ${esc(question.choices[question.correct])}</p>`}</li>`;
+  }).join('');
+}
+
+async function openQuizHistory(quiz, name, button) {
+  const roster = journalRows.querySelector('.journal-roster');
+  roster.hidden = true;
+  const panel = document.createElement('section');
+  panel.className = 'journal-history';
+  panel.innerHTML = `<button class="small secondary" type="button">← К списку учеников</button>
+    <h3>${esc(name)}</h3><div class="attempts-list">Загрузка попыток…</div>`;
+  journalRows.append(panel);
+  const back = panel.querySelector('button');
+  back.onclick = () => {
+    panel.remove();
+    roster.hidden = false;
+    button.focus();
+  };
+  back.focus();
+  const list = panel.querySelector('.attempts-list');
+  try {
+    const data = await api(`teacher/quizzes/${quiz.id}/history?enrollment=${button.dataset.enrollment}`);
+    if (!panel.isConnected) return;
+    list.innerHTML = data.attempts.map(a => `<details class="card">
+      <summary><b>Попытка ${a.number}</b> · ${fmtDateTime(a.submitted_at)} · ${scoreLabel(a)}
+      ${badge(a.passed ? 'accepted' : 'needs_work', stateLabel(a))}</summary>
+      <ol></ol></details>`).join('') || 'Отправленных попыток пока нет.';
+    list.querySelectorAll('details').forEach((item, i) => {
+      const answers = item.querySelector('ol');
+      item.ontoggle = () => {
+        if (!item.open || answers.childElementCount) return;
+        const a = data.attempts[i];
+        if (a.state === 'expired' || a.state === 'active') {
+          answers.textContent = 'Ответы не отправлены.';
+          return;
+        }
+        answers.innerHTML = a.paper ? assessmentReview(a) : attemptAnswers(data.questions, a.answers);
+        if (a.state === 'pending') {
+          const form = document.createElement('form');
+          form.innerHTML = a.paper.map((q,j) => q.kind === 'text' ?
+            `<label>Вопрос ${j+1} · баллы из ${q.points}<input type="number" required min="0" max="${q.points}"></label>` : '').join('') +
+            '<button type="submit">Сохранить оценку</button>';
+          item.append(form);
+          form.onsubmit = safe(async event => {
+            event.preventDefault();
+            const submit = form.querySelector('button');
+            if (submit.disabled) return;
+            submit.disabled = true;
+            try {
+              await api('teacher/attempts/'+a.id+'/review', {method:'POST',
+                body:{scores:[...form.querySelectorAll('input')].map(input=>Number(input.value))}});
+              toast('Оценка сохранена');
+              await loadJournalRows();
+            } finally {submit.disabled=false;}
+          });
+        }
+      };
+      if (i === 0) item.open = true;
+    });
+  } catch (err) { list.textContent = err.message; }
+}
+
+async function loadJournalRows() {
+  const request = ++journalRequest;
+  journalRows.textContent = 'Загрузка результатов…';
+  try {
+    const { quiz, students } = await api('teacher/quizzes/' + journalQuiz.value + '/results');
+    if (request !== journalRequest) return;
+    if (!students.length) {
+      journalRows.textContent = 'Для этого теста пока нет учеников с доступом или результатами.';
+      return;
+    }
+    journalRows.innerHTML = `<div class="journal-roster"><p class="meta">Проходной балл — ${quiz.pass_percent}%. Сдали ${students.filter(s => s.passed).length} из ${students.length}.</p>
+      <div class="card table-wrap"><table aria-label="Результаты выбранного теста">
+        <thead><tr><th>Ученик</th><th>Результат</th><th>Лучший балл</th><th>Попытки</th></tr></thead>
+        <tbody>${students.map(s => {
+          let status = '<span class="badge soon">Нет попыток</span>';
+          if (s.passed) status = badge('accepted', 'Сдан');
+          else if (attemptStates[s.state]) status = badge('in_progress', attemptStates[s.state]);
+          else if (s.used) status = badge('needs_work', s.used >= quiz.max_attempts ? 'Не сдан · лимит исчерпан' : 'Пока не сдан');
+          return `<tr><th scope="row">${esc(s.name)}</th><td>${status}</td>
+            <td>${s.best === null ? '—' : s.best + ' из ' + (s.possible ?? quiz.question_count)}</td>
+            <td>${s.used} из ${quiz.max_attempts}
+              ${s.used ? `<button type="button" class="small secondary" data-enrollment="${s.enrollment}"
+                aria-label="Открыть попытки: ${esc(s.name)}">Открыть попытки</button>` : ''}</td></tr>`;
+        }).join('')}</tbody></table></div></div>`;
+    for (const button of journalRows.querySelectorAll('[data-enrollment]')) {
+      const name = button.closest('tr').querySelector('th').textContent;
+      button.onclick = () => openQuizHistory(quiz, name, button);
+    }
+  } catch (err) {
+    if (request === journalRequest) journalRows.textContent = err.message;
+  }
+}
+
+async function loadQuizJournal() {
+  const request = ++journalRequest;
+  const previous = journalQuiz.value;
+  journalPicker.hidden = true;
+  journalRows.textContent = 'Загрузка журнала…';
+  try {
+    const { quizzes } = await api('teacher/quizzes');
+    if (request !== journalRequest) return;
+    journalQuiz.replaceChildren(...quizzes.map(q => new Option(q.title + ' · ' + q.course, q.id)));
+    if (!quizzes.length) {
+      journalRows.textContent = 'Опубликуйте первый тест во вкладке «Тесты», и здесь появится журнал.';
+      return;
+    }
+    if (quizzes.some(q => String(q.id) === previous)) journalQuiz.value = previous;
+    journalPicker.hidden = false;
+    await loadJournalRows();
+  } catch (err) {
+    if (request === journalRequest) journalRows.textContent = err.message;
+  }
+}
+
 (async () => {
   try {
     await requireRole('teacher');
-    setupTabs(safe(async tab => { if (tab === 'review') await loadQueue(); if (tab === 'students') await loadStudents(); }));
+    journalQuiz.onchange = loadJournalRows;
+    setupTabs(safe(async tab => {
+      if (tab === 'quizzes') await loadTeacherQuizzes();
+      if (tab === 'quizResults') await loadQuizJournal();
+      if (tab === 'review') await loadQueue();
+      if (tab === 'students') await loadStudents();
+    }));
     document.getElementById('statusFilter').onchange = safe(loadQueue);
     await loadQueue();
   } catch (e) { toast(e.message, true); }

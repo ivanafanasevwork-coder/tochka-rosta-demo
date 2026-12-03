@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Демо · Кабинет ученика — «Точка Роста»</title>
   <script src="../static/theme.js?v=49940e0dbc37"></script>
-  <link rel="stylesheet" href="../static/style.css?v=9249dd1c573d">
+  <link rel="stylesheet" href="../static/style.css?v=f6c38b2a2bf9">
   <link rel="stylesheet" href="../static/demo.css?v=737cd38361d1">
 </head>
 <body>
@@ -22,6 +22,7 @@
     <button data-tab="courses">Мои курсы</button>
     <button data-tab="works">Мои работы</button>
     <button data-tab="payments">Оплата</button>
+    <button data-tab="quizzes">Тесты</button>
   </nav>
 
   <main>
@@ -30,6 +31,7 @@
     <section class="tab" id="works"><h2>Мои работы и оценки</h2><div id="worksBox"></div></section>
     <section class="tab" id="payments"><h2>Договоры и оплата</h2><div id="paymentsBox"></div></section>
     <section class="tab" id="lesson"><div id="lessonBox"></div></section>
+    <section class="tab" id="quizzes"><h2>Учебные тесты</h2><div id="quizBox"></div></section>
   </main>
 
   <dialog class="payment-notice" id="paymentNotice" aria-labelledby="paymentNoticeTitle" aria-describedby="paymentNoticeHelp">
@@ -42,8 +44,9 @@
     </form>
   </dialog>
 
-  <script src="../static/demo-api.js?v=9977e5737a30"></script>
-  <script src="../static/api.js"></script>
-  <script src="../static/student.js?v=a6f1ac7a8771"></script>
+  <script src="../static/demo-api.js?v=776631d549ef"></script>
+  <script src="../static/api.js?v=e7a4e86c756f"></script>
+  <script src="../static/quizzes.js?v=6be2a6fdc719"></script>
+  <script src="../static/student.js?v=3053b5587a49"></script>
 </body>
 </html>

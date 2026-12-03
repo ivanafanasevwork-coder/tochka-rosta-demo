@@ -13,7 +13,7 @@
   const BASE = new URL('..', document.currentScript.src).href;
   window.BASE = BASE;
 
-  const ROLE = { superadmin: 'Суперадминистратор', admin: 'Администратор', teacher: 'Преподаватель', student: 'Ученик' };
+  const ROLE = { superadmin: 'Суперадминистратор', admin: 'Администратор', teacher: 'Преподаватель', student: 'Ученик', parent: 'Родитель' };
   const ACCESS = { all: 'Все уроки сразу', sequential: 'Последовательно', schedule: 'По расписанию' };
   const CSTATUS = { draft: 'Черновик', published: 'Опубликован', archived: 'В архиве' };
   const ESTATUS = { active: 'Обучается', suspended: 'Доступ приостановлен', finished: 'Завершил' };
@@ -65,11 +65,11 @@
     return db;
   }
 
-  let db;
-  try { db = JSON.parse(localStorage.getItem(DB_KEY)); } catch (e) { db = null; }
+  let db, savedSnapshot;
+  try { savedSnapshot = localStorage.getItem(DB_KEY); db = JSON.parse(savedSnapshot); } catch (e) { db = null; }
   if (!db || !db.users) { db = seed(); save(); }
   function save() {
-    try { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+    try { savedSnapshot = JSON.stringify(db); localStorage.setItem(DB_KEY, savedSnapshot); }
     catch (e) { throw httpError(400, { detail: 'В демо закончилось место в браузере. Нажмите «Сбросить демо» вверху страницы.' }); }
   }
   function insert(table, obj) { db.seq[table] = (db.seq[table] || 0) + 1; obj.id = db.seq[table]; db[table].push(obj); return obj; }
@@ -124,12 +124,14 @@
   }
   function lessonStates(studentId, course) {
     let prevDone = true; const n = now();
+    const gate = firstGate(studentId, course);
     return courseLessons(course).map(lesson => {
       const done = lessonCompleted(studentId, lesson);
       const open = course.access_mode === 'sequential' ? prevDone
         : course.access_mode === 'schedule' ? (!lesson.opens_at || new Date(lesson.opens_at) <= n) : true;
       prevDone = done;
-      return { lesson, open, done };
+      const gated = gate && laterModule(lesson.module, gate.module);
+      return { lesson, open:open && !gated, done, gate:gated ? gate.title : null };
     });
   }
   function studentEnrollment(u, course) {
@@ -182,10 +184,12 @@
     const states = studentId ? Object.fromEntries(lessonStates(studentId, c).map(s => [s.lesson.id, s])) : {};
     const modules = where('modules', m => m.course === c.id).sort((a, b) => a.order - b.order).map(m => ({
       id: m.id, title: m.title, order: m.order,
+      quizzes: studentId ? (db.quizzes || []).filter(q=>q.module===m.id && quizAvailable(get('users',studentId),q))
+        .map(q=>({id:q.id,title:q.title})) : [],
       lessons: where('lessons', l => l.module === m.id && !l.is_archived).sort((a, b) => a.order - b.order).map(l => {
         const item = { id: l.id, title: l.title, order: l.order, has_video: !!l.video_url, opens_at: l.opens_at,
           assignments: where('assignments', a => a.lesson === l.id && !a.is_archived).map(a => ({ id: a.id, title: a.title })) };
-        if (studentId) { const st = states[l.id]; item.open = !!(st && st.open); item.done = !!(st && st.done); }
+        if (studentId) { const st = states[l.id]; item.gate = st?.gate; item.open = !!(st && st.open); item.done = !!(st && st.done); }
         return item;
       }),
     }));
@@ -205,7 +209,7 @@
       group: g ? { id: g.id, name: g.name } : null, teacher: person(effectiveTeacher(e)), status: e.status, status_label: ESTATUS[e.status],
       access_from: e.access_from, access_until: e.access_until, days_left, course_version: e.course_version };
   }
-  function studentOverview(student) {
+  function studentOverview(student, limit = 10) {
     const courses = [];
     for (const e of where('enrollments', x => x.student === student.id)) {
       const c = get('courses', e.course);
@@ -226,7 +230,7 @@
         const s = byAsg[a.id];
         if (s && ['accepted', 'rejected', 'submitted', 'reviewing'].includes(s.status)) continue;
         const due = a.due_days ? iso(new Date(e.access_from).getTime() + a.due_days * DAY) : null;
-        upcoming.push({ assignment: { id: a.id, title: a.title }, lesson: { id: l.id, title: l.title }, course: c.title, due,
+        upcoming.push({ assignment: { id: a.id, title: a.title, description: a.description }, lesson: { id: l.id, title: l.title }, course: c.title, due,
           overdue: !!(due && new Date(due) < now()), status: s ? s.status : 'not_started', status_label: s ? SSTATUS[s.status] : 'Не начато' });
       }
     }
@@ -238,7 +242,7 @@
         return { assignment: get('assignments', sub.assignment).title, decision_label: DECISION[r.decision], score: r.score, comment: r.comment,
           reviewer: person(r.reviewer), created_at: r.created_at, submission_id: sub.id };
       });
-    return { student: person(student.id), courses, upcoming: upcoming.slice(0, 10), comments, submissions: subs.map(s => submissionJson(s)) };
+    return { student: person(student.id), courses, upcoming: upcoming.slice(0, limit), comments, submissions: subs.map(s => submissionJson(s)) };
   }
 
   // ---------- проверки ввода ----------
@@ -295,7 +299,7 @@
 
   route('GET', 'admin/users', (me, d, q) => {
     requireManager(me);
-    const order = ['superadmin', 'admin', 'teacher', 'student'];
+    const order = ['superadmin', 'admin', 'teacher', 'student', 'parent'];
     return db.users.filter(u => !q.get('role') || u.role === q.get('role'))
       .sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role) || a.last_name.localeCompare(b.last_name, 'ru') || a.username.localeCompare(b.username)).map(userJson);
   });
@@ -739,6 +743,8 @@
   }
   function clientFull(cl) {
     const data = clientShort(cl), u = cl.user ? get('users', cl.user) : null;
+    data.guardians = (cl.guardians || []).map(id => get('users', id)).filter(Boolean)
+      .map(u => ({ id: u.id, name: fullName(u), username: u.username }));
     Object.assign(data, { last_name: cl.last_name, first_name: cl.first_name, middle_name: cl.middle_name, birth_date: cl.birth_date,
       snils: cl.snils, education: cl.education, education_label: CL_EDU[cl.education], workplace: cl.workplace, consent_pd_at: cl.consent_pd_at,
       consent_ads: cl.consent_ads, notes: cl.notes, updated_at: cl.updated_at,
@@ -1027,6 +1033,47 @@
     audit(me, 'export.' + kind, '', '', { rows: rows.length });
     return { filename: `${kind}-${todayStr()}.csv`, columns, rows };
   });
+  route('POST', 'crm/clients/:id/guardians', (me, d, q, id) => {
+    requireManager(me);
+    const child = getClient(id), parent = get('users', d.parent);
+    if (!parent || parent.role !== 'parent') throw notFound();
+    const links = new Set(child.guardians || []);
+    if (d.action === 'link') {
+      if (clientAgeGroup(child) !== 'child' || !parent.is_active) throw invalid({ detail: 'Выберите ребёнка и активного родителя' });
+      links.add(parent.id);
+    } else if (d.action === 'unlink') links.delete(parent.id);
+    else throw invalid({ action: 'Неизвестное действие' });
+    child.guardians = [...links];
+    audit(me, 'guardian.' + d.action, 'Client', child.id, { parent: parent.id });
+    return { ok: true };
+  });
+  const linkedChild = (c, me) => clientAgeGroup(c) === 'child' && (c.guardians || []).includes(me.id);
+  route('GET', 'parent/children', me => {
+    requireRoles(me, 'parent');
+    return db.clients.filter(c => linkedChild(c, me)).map(c => ({ id: c.id, name: clName(c) }));
+  });
+  route('GET', 'parent/children/:id', (me, d, q, id) => {
+    requireRoles(me, 'parent');
+    const child = getClient(id);
+    if (!linkedChild(child, me)) throw notFound();
+    const overview = child.user ? studentOverview(get('users', child.user), Infinity) : { courses: [], upcoming: [], submissions: [] };
+    const courses = overview.courses.map(e => ({ title: e.course.title, progress: e.progress }));
+    const pending = new Set(overview.upcoming.map(a => a.assignment.id));
+    const assignments = overview.upcoming.map(a => ({ title: a.assignment.title, description: a.assignment.description, course: a.course, due: a.due, status: a.status_label, score: null }));
+    for (const s of overview.submissions) if (!pending.has(s.assignment.id)) {
+      assignments.push({ title: s.assignment.title, description: s.assignment.description, course: s.course.title, due: null, status: s.status_label, score: s.score });
+    }
+    const contracts = clientContracts(child).filter(k => k.status !== 'draft').map(k => {
+      const { paid, remaining, debt, schedule } = contractMoney(k);
+      return { number: k.number, course: get('courses', k.course).title, total: k.total, paid, remaining, debt, schedule,
+        payments: paymentsOf(k.id).map(p => ({ date: p.paid_at, amount: p.amount, kind: P_KIND[p.kind] })) };
+    });
+    const quiz_results = db.quizAttempts.filter(a => a.student === child.user && (!a.paper || assessmentResult(a).state !== 'active')).slice().reverse().map(a => {
+      const quiz = get('quizzes', a.quiz);
+      return { ...attemptResult(a, quiz), title: quiz.title, course: get('courses', quiz.course).title };
+    });
+    return { courses, assignments, contracts, quiz_results };
+  });
   route('GET', 'student/payments', me => {
     requireRoles(me, 'student');
     const cl = db.clients.find(c => c.user === me.id);
@@ -1039,9 +1086,329 @@
     }) };
   });
 
+  if (!db.familyDemoAdded) {
+    if (!db.users.some(u => ['parent', 'family.demo.child'].includes(u.username))) {
+      const account = (role, username, first_name, last_name) => insert('users', {
+        role, username, first_name, last_name, password: DEMO_PASSWORD, middle_name: '', email: '',
+        phone: '', is_active: true, last_login: null
+      });
+      const parent = account('parent', 'parent', 'Мария', 'Орлова');
+      const pupil = account('student', 'family.demo.child', 'Софья', 'Орлова');
+      const child = insert('clients', { first_name: pupil.first_name, last_name: pupil.last_name, middle_name: '',
+        user: pupil.id, guardians: [parent.id], age_group_hint: 'child', birth_date: null, phone: '', email: 'family.demo@example.org',
+        source: 'site', status: 'studying', education: '', workplace: '', notes: '', snils: '', consent_ads: false,
+        created_at: iso(now()), updated_at: iso(now()) });
+      const course = insert('courses', { title: 'Основы рисунка', direction: 'Творчество', description: '',
+        price: 6000, access_mode: 'all', status: 'published', version: 1, published_at: iso(now()), created_at: iso(now()) });
+      const mod = insert('modules', { course: course.id, title: 'Форма и свет', order: 1 });
+      const lesson = title => insert('lessons', { module: mod.id, title, order: db.lessons.length + 1, body: title,
+        video_url: '', video_duration: 0, is_archived: false, opens_at: null });
+      const intro = lesson('Геометрические формы'), practice = lesson('Свет и тень');
+      insert('progress', { student: pupil.id, lesson: intro.id, completed_at: iso(now()), position: 0, watched_seconds: 0, watched_ranges: [] });
+      insert('assignments', { lesson: practice.id, title: 'Нарисовать тень от куба', description: 'Приложите фотографию рисунка.',
+        due_days: 7, max_score: 5, is_archived: false });
+      const enr = insert('enrollments', { student: pupil.id, course: course.id, status: 'active', access_from: iso(now()),
+        access_until: null, group: null, teacher: null, course_version: 1, created_at: iso(now()) });
+      const k = insert('contracts', { client: child.id, course: course.id, enrollment: enr.id, total: 6000, price: 6000,
+        discount: 0, signed_at: todayStr(), number: 'ДЕМО-СЕМЬЯ', status: 'active', payer: 'client', created_at: iso(now()) });
+      for (const months of [0, 1]) insert('schedule', { contract: k.id, due_date: addMonths(todayStr(), months), amount: 3000 });
+      insert('payments', { contract: k.id, amount: 3000, paid_at: todayStr(), kind: 'payment', method: 'invoice', created_at: iso(now()) });
+    }
+    db.familyDemoAdded = true;
+    save();
+  }
+
+  if (!db.quizzes) {
+    db.quizzes = [];
+    db.quizAttempts = [];
+    const contract = db.contracts.find(k => k.number === 'ДЕМО-СЕМЬЯ');
+    const enrollment = contract && get('enrollments', contract.enrollment);
+    const teacher = db.users.find(u => u.username === 'viktor' && u.role === 'teacher');
+    if (enrollment && teacher && !effectiveTeacher(enrollment)) enrollment.teacher = teacher.id;
+    save();
+  }
+
+  function quizInfo(quiz) {
+    return { id: quiz.id, title: quiz.title, course: get('courses', quiz.course).title,
+      pass_percent: quiz.pass_percent, max_attempts: quiz.max_attempts, question_count: quiz.settings?.draw || quiz.questions.length, settings: quiz.settings || {}, module: quiz.module ? get("modules", quiz.module).title : null };
+  }
+  function attemptResult(a, quiz) {
+    if (a.paper) return assessmentResult(a);
+    return { number: a.number, correct_count: a.correct_count, passed: a.passed,
+      total: quiz.questions.length, submitted_at: a.submitted_at };
+  }
+  function quizInt(value, min, max, message) {
+    if (!Number.isInteger(value) || value < min || value > max) throw invalid({ detail: message });
+    return value;
+  }
+  function quizText(value, limit) {
+    if (typeof value !== 'string' || !value.trim() || value.trim().length > limit)
+      throw invalid({ detail: 'Проверьте длину текста вопроса, названия и вариантов.' });
+    return value.trim();
+  }
+  const quizCourses = me => db.courses.filter(c => c.status === 'published' && teacherEnrollments(me).some(e => e.course === c.id));
+  const quizAvailable = (me, quiz) => {
+    const enrollment = studentEnrollment(me, get('courses', quiz.course));
+    return enrollment && effectiveTeacher(enrollment) === quiz.author;
+  };
+  const ownAttempts = (me, quiz) => db.quizAttempts.filter(a => a.student === me.id && a.quiz === quiz.id);
+  route('GET', 'teacher/quizzes', me => {
+    requireRoles(me, 'teacher');
+    return { courses: quizCourses(me).map(c => ({ id: c.id, title: c.title })),
+      modules: db.modules.filter(m => quizCourses(me).some(c=>c.id===m.course)).map(m=>({id:m.id, title:m.title, course_id:m.course})),
+      bank: [...(db.questionBank || []).filter(b=>b.author===me.id).map(b=>({source:'Мой банк',question:b.question})), ...db.quizzes.filter(q=>q.author===me.id).flatMap(q=>q.questions.map(v=>({source:q.title,
+        question:q.settings ? v : {...v, kind:'single', points:1, correct:v.choices[v.correct]}})))],
+      quizzes: db.quizzes.filter(q => q.author === me.id).slice().reverse().map(quizInfo) };
+  });
+  route('GET', 'teacher/quizzes/:id/results', (me, d, query, id) => {
+    requireRoles(me, 'teacher');
+    const quiz = get('quizzes', id);
+    if (!quiz || quiz.author !== me.id) throw notFound();
+    const course = get('courses', quiz.course);
+    const scores = new Map();
+    for (const a of db.quizAttempts) {
+      if (a.quiz !== quiz.id) continue;
+      const stats = scores.get(a.student) || { used: 0, best: 0, passed: false };
+      stats.used++;
+      if (quiz.settings) {
+        const r = assessmentResult(a);
+        if (!stats.possible) stats.best = null;
+        if (r.state === 'graded' && (!stats.possible || r.earned / r.possible > stats.best / stats.possible)) {
+          stats.best = r.earned; stats.possible = r.possible;
+        }
+        stats.state = r.state;
+      } else stats.best = Math.max(stats.best, a.correct_count);
+      stats.passed ||= a.passed;
+      scores.set(a.student, stats);
+    }
+    const students = teacherEnrollments(me)
+      .filter(e => e.course === course.id && (scores.has(e.student) || (course.status === 'published' && isOpen(e))))
+      .map(e => ({ enrollment: e.id, name: fullName(get('users', e.student)), ...(scores.get(e.student) || { used: 0, best: null, passed: false }) }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+    return { quiz: quizInfo(quiz), students };
+  });
+  route('GET', 'teacher/quizzes/:id/history', (me, d, query, id) => {
+    requireRoles(me, 'teacher');
+    const quiz = get('quizzes', id);
+    if (!quiz || quiz.author !== me.id) throw notFound();
+    const enrollment = teacherEnrollments(me).find(e => e.id === Number(query.get('enrollment')) && e.course === quiz.course);
+    if (!enrollment) throw notFound();
+    const attempts = db.quizAttempts.filter(a => a.quiz === quiz.id && a.student === enrollment.student)
+      .sort((a, b) => b.number - a.number)
+      .map(a => ({ ...attemptResult(a, quiz), answers: a.answers }));
+    if (quiz.settings) return {attempts: ownAttempts(get('users',enrollment.student),quiz).slice().reverse().map(assessmentDetail)};
+    return { questions: quiz.questions, attempts };
+  });
+  route('POST', 'teacher/quizzes', (me, d) => {
+    requireRoles(me, 'teacher');
+    if (!quizCourses(me).some(c => c.id === d.course)) throw notFound();
+    if (!Array.isArray(d.questions) || !d.questions.length || d.questions.length > 50)
+      throw invalid({ detail: 'Добавьте от 1 до 50 вопросов.' });
+    const questions = d.settings ? d.questions.map(assessmentQuestion) : d.questions.map(q => {
+      if (!q || !Array.isArray(q.choices) || q.choices.length < 2 || q.choices.length > 8)
+        throw invalid({ detail: 'Укажите от 2 до 8 вариантов ответа.' });
+      return { text: quizText(q.text, 1000), choices: q.choices.map(v => quizText(v, 500)),
+        correct: quizInt(q.correct, 0, q.choices.length-1, 'Отметьте правильный ответ.') };
+    });
+    const settings = d.settings ? assessmentSettings(d.settings, questions.length) : null;
+    if (d.module != null && (!settings || get('modules',d.module)?.course !== d.course)) throw notFound();
+    const quiz = insert('quizzes', { settings, module:d.module || null, course: d.course, author: me.id, title: quizText(d.title, 200), questions,
+      pass_percent: quizInt(d.pass_percent, 1, 100, 'Проходной балл — от 1 до 100%.'),
+      max_attempts: quizInt(d.max_attempts, 1, 100, 'Число попыток — от 1 до 100.') });
+    return [201, quizInfo(quiz)];
+  });
+  route('GET', 'student/quizzes', me => {
+    requireRoles(me, 'student');
+    return db.quizzes.filter(q => quizAvailable(me, q)).slice().reverse().map(q => q.settings ? studentAssessment(me,q) : ({
+      ...quizInfo(q), questions: q.questions.map(v => ({ text: v.text, choices: v.choices })),
+      attempts: ownAttempts(me, q).map(a => attemptResult(a, q))
+    }));
+  });
+  route('POST', 'student/quizzes/:id/attempts', (me, d, query, id) => {
+    requireRoles(me, 'student');
+    const quiz = get('quizzes', id);
+    if (!quiz || !quizAvailable(me, quiz)) throw notFound();
+    if (quiz.settings) return finishAssessment(me,quiz,d);
+    if (!Array.isArray(d.answers) || d.answers.length !== quiz.questions.length) throw invalid({ detail: 'Ответьте на все вопросы.' });
+    d.answers.forEach((a,i) => quizInt(a, 0, quiz.questions[i].choices.length-1, 'Выберите один из предложенных ответов.'));
+    const number = quizInt(d.number, 1, quiz.max_attempts, 'Лимит попыток исчерпан или номер неверен.');
+    const attempts = ownAttempts(me, quiz);
+    const previous = attempts.find(a => a.number === number);
+    if (previous) {
+      if (JSON.stringify(previous.answers) === JSON.stringify(d.answers)) return attemptResult(previous, quiz);
+      throw httpError(409, { detail: 'Эта попытка уже отправлена. Обновите список тестов.' });
+    }
+    if (attempts.some(a => a.passed) || number !== attempts.length + 1)
+      throw invalid({ detail: 'Тест уже сдан или номер попытки устарел.' });
+    const score = d.answers.filter((a,i) => a === quiz.questions[i].correct).length;
+    const a = insert('quizAttempts', { student: me.id, quiz: quiz.id, number, answers: d.answers,
+      correct_count: score, passed: score * 100 >= quiz.pass_percent * d.answers.length, submitted_at: iso(now()) });
+    return [201, attemptResult(a, quiz)];
+  });
+
+  function laterModule(left,right) {
+    const a = get('modules',left), b = get('modules',right);
+    return a.order > b.order || (a.order === b.order && a.id > b.id);
+  }
+  function firstGate(student,course) {
+    const e = db.enrollments.find(e=>e.student===student && e.course===course.id);
+    if (!e) return null;
+    return (db.quizzes || []).filter(q=>q.module && q.course===course.id && q.author===effectiveTeacher(e) &&
+      !db.quizAttempts.some(a=>a.quiz===q.id && a.student===student && a.passed))
+      .sort((a,b)=>get('modules',a.module).order-get('modules',b.module).order || a.module-b.module || a.id-b.id)[0];
+  }
+  function assessmentLock(me,quiz) {
+    if (!quiz.module) return '';
+    const course = get('courses',quiz.course), gate = firstGate(me.id,course);
+    if (gate && laterModule(quiz.module,gate.module)) return 'Сначала сдайте тест «'+gate.title+'».';
+    return lessonStates(me.id,course).some(s=>s.lesson.module===quiz.module && !s.done) ?
+      'Сначала завершите уроки модуля «'+get('modules',quiz.module).title+'».' : '';
+  }
+  function assessmentFail(detail) {throw invalid({detail});}
+  function choicesList(v) {
+    if (!Array.isArray(v) || v.length<2 || v.length>16) assessmentFail('Укажите от 2 до 16 вариантов.');
+    const strings = v.map(s=>quizText(s,500));
+    if (new Set(strings).size!==strings.length) assessmentFail('Варианты должны различаться.');
+    return strings;
+  }
+  function decimalValue(v) {
+    const text = quizText(v,80).replace(',','.').toLowerCase();
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/.test(text)) assessmentFail('Введите конечное число.');
+    const [base, exponent='0'] = text.split('e');
+    const [whole,fraction=''] = base.replace(/^[+-]/,'').split('.');
+    const digits = (whole+fraction).replace(/^0+/,'');
+    if (!digits) return '0';
+    const reduced = digits.replace(/0+$/,'');
+    return (text.startsWith('-')?'-':'')+reduced+'e'+String(BigInt(exponent)+BigInt(digits.length-reduced.length-fraction.length));
+  }
+  function assessedAnswer(q,v) {
+    if (q.kind==='number') {decimalValue(v); return v.trim();}
+    if (q.kind==='text') return quizText(v,5000);
+    if (['single','boolean','image'].includes(q.kind)) {
+      if (!q.choices.includes(v)) assessmentFail('Выберите ответ из списка.');
+      return v;
+    }
+    if (!Array.isArray(v) || !v.length || v.some(s=>!q.choices.includes(s)) || new Set(v).size!==v.length ||
+        (q.kind!=='multiple' && v.length!==q.choices.length)) assessmentFail('Проверьте выбранные варианты и их порядок.');
+    return q.kind==='multiple' ? [...v].sort() : v;
+  }
+  function assessmentQuestion(item) {
+    const kind=item?.kind;
+    if (!['single','multiple','boolean','match','order','number','text','image'].includes(kind)) assessmentFail('Выберите тип вопроса.');
+    const q={kind,text:quizText(item.text,1000),points:quizInt(item.points,1,100,'Проверьте баллы за вопрос.')};
+    if (kind==='text') return q;
+    if (kind!=='number') q.choices=kind==='boolean'?['Верно','Неверно']:choicesList(item.choices);
+    if (kind==='image') {
+      q.image=quizText(item.image,2000);
+      let url; try {url=new URL(q.image);} catch {assessmentFail('Укажите HTTPS-ссылку на изображение.');}
+      if (url.protocol!=='https:') assessmentFail('Укажите HTTPS-ссылку на изображение.');
+    }
+    if (kind==='match') {
+      q.prompts=choicesList(item.prompts);
+      if (q.prompts.length!==q.choices.length) assessmentFail('Для каждой строки нужна пара.');
+    }
+    q.correct=assessedAnswer(q,item.correct);
+    return q;
+  }
+  function assessmentSettings(s,count) {
+    if (!['never','after_attempt','after_finish'].includes(s.feedback)) assessmentFail('Выберите правило показа ответов.');
+    return {minutes:quizInt(s.minutes,0,240,'Время — до 240 минут.'),
+      draw:quizInt(s.draw,1,count,'Число вопросов в попытке должно укладываться в размер набора.'),
+      shuffle_questions:!!s.shuffle_questions,shuffle_answers:!!s.shuffle_answers,feedback:s.feedback};
+  }
+  function shuffle(items) {
+    const result=items.slice();
+    for(let i=result.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[result[i],result[j]]=[result[j],result[i]];}
+    return result;
+  }
+  function drawQuestions(q) {
+    const ids=shuffle(q.questions.map((v,i)=>i)).slice(0,q.settings.draw);
+    if(!q.settings.shuffle_questions) ids.sort((a,b)=>a-b);
+    return ids.map(i=>{
+      const item={...q.questions[i]};
+      if(item.choices && (q.settings.shuffle_answers || ['order','match'].includes(item.kind))) item.choices=shuffle(item.choices);
+      return item;
+    });
+  }
+  function assessmentResult(a) {
+    const state=a.state==='active' && a.deadline && new Date(a.deadline)<=now()?'expired':a.state;
+    const earned=a.marks.reduce((sum,v)=>sum+(v || 0),0), possible=a.paper.reduce((sum,q)=>sum+q.points,0);
+    return {id:a.id,number:a.number,correct_count:a.correct_count,total:a.paper.length,passed:a.passed,
+      earned,possible,percent:Math.floor(earned*100/possible),submitted_at:a.submitted_at,state};
+  }
+  function assessmentDetail(a) {return {...assessmentResult(a),paper:a.paper,answers:a.answers,marks:a.marks};}
+  function studentAssessment(me,q) {
+    const rows=ownAttempts(me,q), last=rows.at(-1);
+    const finished=last && (last.passed || (rows.length>=q.max_attempts && ['expired','graded'].includes(assessmentResult(last).state)));
+    return {...quizInfo(q),locked:assessmentLock(me,q),attempts:rows.map(a=>{
+      const r=assessmentResult(a);
+      if (r.state==='graded' && (q.settings.feedback==='after_attempt' || (finished && q.settings.feedback==='after_finish'))) r.feedback=assessmentDetail(a);
+      return r;
+    })};
+  }
+  route('POST','student/quizzes/:id/start',(me,d,query,id)=>{
+    requireRoles(me,'student');
+    const q=get('quizzes',id);
+    if(!q?.settings || !quizAvailable(me,q)) throw notFound();
+    const reason=assessmentLock(me,q); if(reason) assessmentFail(reason);
+    const number=quizInt(d.number,1,q.max_attempts,'Лимит попыток исчерпан.');
+    const rows=ownAttempts(me,q);
+    let a=rows.at(-1);
+    if(!(a && a.number===number && assessmentResult(a).state==='active')) {
+      if(number!==rows.length+1 || (a && (a.passed || ['pending','active'].includes(assessmentResult(a).state)))) assessmentFail('Попытка недоступна.');
+      a=insert('quizAttempts',{quiz:q.id,student:me.id,number,paper:drawQuestions(q),answers:[],marks:[],state:'active',
+        submitted_at:iso(now()),correct_count:0,passed:false,deadline:q.settings.minutes?new Date(Date.now()+q.settings.minutes*60000).toISOString():null});
+    }
+    return {number:a.number,deadline:a.deadline,questions:a.paper.map(({correct,...item})=>item)};
+  });
+  function setGrades(q,a,marks) {
+    a.marks=marks; a.state=marks.includes(null)?'pending':'graded';
+    a.correct_count=marks.filter((m,i)=>m===a.paper[i].points).length;
+    const r=assessmentResult(a);
+    a.passed=a.state==='graded' && r.earned*100>=q.pass_percent*r.possible;
+  }
+  function finishAssessment(me,q,d) {
+    const a=ownAttempts(me,q).find(a=>a.number===d.number);
+    if(!a) throw notFound();
+    if(!Array.isArray(d.answers) || d.answers.length!==a.paper.length) assessmentFail('Ответьте на все вопросы.');
+    const answers=a.paper.map((v,i)=>assessedAnswer(v,d.answers[i]));
+    if(['pending','graded'].includes(a.state) && JSON.stringify(a.answers)===JSON.stringify(answers)) return assessmentResult(a);
+    if(assessmentResult(a).state!=='active') assessmentFail('Попытка завершена или время истекло.');
+    const marks=a.paper.map((v,i)=>{
+      if(v.kind==='text') return null;
+      const ok=v.kind==='number'?decimalValue(answers[i])===decimalValue(v.correct):JSON.stringify(answers[i])===JSON.stringify(v.correct);
+      return ok?v.points:0;
+    });
+    a.answers=answers; a.submitted_at=iso(now()); setGrades(q,a,marks);
+    return assessmentResult(a);
+  }
+  route('POST','teacher/question-bank',(me,d)=>{
+    requireRoles(me,'teacher');
+    const question=assessmentQuestion(d);
+    db.questionBank ||= [];
+    if (!db.questionBank.some(b=>b.author===me.id && JSON.stringify(b.question)===JSON.stringify(question)))
+      insert('questionBank',{author:me.id,question});
+    return {source:'Мой банк',question};
+  });
+  route('POST','teacher/attempts/:id/review',(me,d,query,id)=>{
+    requireRoles(me,'teacher');
+    const a=get('quizAttempts',id), q=a && get('quizzes',a.quiz);
+    if(!a || q.author!==me.id || !teacherEnrollments(me).some(e=>e.course===q.course && e.student===a.student)) throw notFound();
+    if(a.state!=='pending' || !Array.isArray(d.scores) || d.scores.length!==a.paper.filter(v=>v.kind==='text').length)
+      assessmentFail('Укажите баллы для всех открытых ответов ожидающей попытки.');
+    let i=0;
+    const marks=a.paper.map((v,j)=>v.kind==='text'?quizInt(d.scores[i++],0,v.points,'Оценка за пределами диапазона.'):a.marks[j]);
+    setGrades(q,a,marks); return assessmentResult(a);
+  });
+
   // ---------- перехват fetch ----------
   const PUBLIC = ['auth/csrf', 'auth/login'];
   async function handle(method, path, query, body, form) {
+    const stored = localStorage.getItem(DB_KEY);
+    if (stored && stored !== savedSnapshot) {
+      db = JSON.parse(stored);
+      savedSnapshot = stored;
+    }
     const r = routes.find(x => x.method === method && x.re.test(path));
     if (!r) {
       if (routes.some(x => x.re.test(path))) throw httpError(405, { detail: `Метод «${method}» не разрешён.` });

@@ -1,5 +1,5 @@
 // Общие функции всех страниц: запросы к API, шапка, вкладки, форматирование
-const HOME = { superadmin: BASE + 'manage/', admin: BASE + 'manage/', teacher: BASE + 'teacher/', student: BASE + 'student/' };
+const HOME = { superadmin: BASE + 'manage/', admin: BASE + 'manage/', teacher: BASE + 'teacher/', student: BASE + 'student/', parent: BASE + 'parent/' };
 
 function getCookie(name) {
   const m = document.cookie.match('(^|;)\\s*' + name + '=([^;]*)');

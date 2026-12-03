@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Демо · Вход — Учебный центр «Точка Роста»</title>
   <script src="static/theme.js?v=49940e0dbc37"></script>
-  <link rel="stylesheet" href="static/style.css?v=9249dd1c573d">
+  <link rel="stylesheet" href="static/style.css?v=f6c38b2a2bf9">
   <link rel="stylesheet" href="static/demo.css?v=737cd38361d1">
 </head>
 <body class="login-page">
@@ -29,7 +29,7 @@
     <details class="demo-accounts">
       <summary>Демо-аккаунты</summary>
       <p>Общий пароль <code>tochka-demo-2026</code>. Нажмите, чтобы подставить:</p>
-      <button type="button" data-login="admin"><b>admin</b> — администратор</button><button type="button" data-login="viktor"><b>viktor</b> — преподаватель</button><button type="button" data-login="oleg"><b>oleg</b> — ученик (преподаватель Дмитрий)</button><button type="button" data-login="ivan"><b>ivan</b> — ученик (преподаватель Виктор)</button><button type="button" data-login="anna"><b>anna</b> — ученица с просроченным платежом</button><button type="button" data-login="owner"><b>owner</b> — владелец</button>
+      <button type="button" data-login="admin"><b>admin</b> — администратор</button><button type="button" data-login="viktor"><b>viktor</b> — преподаватель</button><button type="button" data-login="oleg"><b>oleg</b> — ученик (преподаватель Дмитрий)</button><button type="button" data-login="ivan"><b>ivan</b> — ученик (преподаватель Виктор)</button><button type="button" data-login="anna"><b>anna</b> — ученица с просроченным платежом</button><button type="button" data-login="owner"><b>owner</b> — владелец</button><button type="button" data-login="family.demo.child"><b>family.demo.child</b> — ученица курса «Основы рисунка»</button><button type="button" data-login="parent"><b>parent</b> — родитель ученицы</button>
     </details>
     <script>
       document.querySelectorAll('[data-login]').forEach(b => b.onclick = () => {
@@ -39,8 +39,8 @@
     </script>
   </form>
 
-  <script src="static/demo-api.js?v=9977e5737a30"></script>
-  <script src="static/api.js"></script>
+  <script src="static/demo-api.js?v=776631d549ef"></script>
+  <script src="static/api.js?v=e7a4e86c756f"></script>
   <script>
     (async () => {
       await api('auth/csrf');

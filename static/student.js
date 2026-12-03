@@ -71,9 +71,16 @@ async function loadCourse() {
           <div class="grow"><div>${esc(l.title)}</div>
             <div class="meta">${l.has_video ? 'Видеоурок' : 'Материал'}${l.assignments.length ? ' · задание: ' + l.assignments.map(a => esc(a.title)).join(', ') : ''}
             ${!l.open ? (l.opens_at ? ' · откроется ' + fmtDateTime(l.opens_at) : ' · откроется после предыдущего урока') : ''}</div></div>
-        </div>`).join('')}`).join('')}`;
+        </div>`).join('')}
+      ${(m.quizzes || []).map(q=>`<button class="secondary" data-module-quiz="${q.id}">Перейти к тесту «${esc(q.title)}»</button>`).join('')}`).join('')}`;
   box.querySelectorAll('[data-lesson]').forEach(el => {
     if (el.dataset.lesson) el.onclick = safe(() => openLesson(+el.dataset.lesson));
+  });
+  box.querySelectorAll('[data-module-quiz]').forEach(button => {
+    button.onclick = () => {
+      document.getElementById('quizBox').dataset.targetQuiz = button.dataset.moduleQuiz;
+      showTab('quizzes');
+    };
   });
   box.querySelectorAll('[data-course]').forEach(b => b.onclick = safe(async () => { currentCourseId = +b.dataset.course; await loadCourse(); }));
 }
@@ -260,6 +267,7 @@ async function loadWorks() {
       if (tracker) { tracker(); tracker = null; }
       if (tab === 'home') await loadHome();
       if (tab === 'courses') await loadCourse();
+      if (tab === 'quizzes') await loadStudentQuizzes();
       if (tab === 'works') await loadWorks();
       if (tab === 'payments') await loadPayments();
     }));
