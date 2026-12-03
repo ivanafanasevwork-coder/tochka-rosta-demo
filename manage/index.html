@@ -72,20 +72,11 @@
           <select name="role">
             <option value="student">Ученик</option>
             <option value="teacher">Преподаватель</option>
-            <option value="parent">Родитель</option>
             <option value="admin">Администратор</option>
           </select>
         </label>
         <label>Телефон <input name="phone"></label>
         <div class="wide"><button type="submit">Создать</button></div>
-      </form>
-      <h2>Привязать ребёнка к родителю</h2>
-      <form class="card form-grid" id="guardForm">
-        <label>Родитель <select name="parent" required class="sel-parent"></select></label>
-        <label>Ребёнок (ученик) <select name="child" required class="sel-student"></select></label>
-        <label class="wide" style="flex-direction:row;align-items:center;gap:8px">
-          <input type="checkbox" name="consent" value="1" style="width:auto"> Получено согласие законного представителя</label>
-        <div class="wide"><button type="submit">Привязать</button></div>
       </form>
       <h2>Все пользователи</h2>
       <div id="usersBox"></div>
