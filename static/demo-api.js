@@ -13,7 +13,7 @@
   const BASE = new URL('..', document.currentScript.src).href;
   window.BASE = BASE;
 
-  const ROLE = { superadmin: 'Суперадминистратор', admin: 'Администратор', teacher: 'Преподаватель', student: 'Ученик', parent: 'Родитель' };
+  const ROLE = { employee: 'Сотрудник', superadmin: 'Суперадминистратор', admin: 'Администратор', teacher: 'Преподаватель', student: 'Ученик', parent: 'Родитель' };
   const ACCESS = { all: 'Все уроки сразу', sequential: 'Последовательно', schedule: 'По расписанию' };
   const CSTATUS = { draft: 'Черновик', published: 'Опубликован', archived: 'В архиве' };
   const ESTATUS = { active: 'Обучается', suspended: 'Доступ приостановлен', finished: 'Завершил' };
@@ -90,7 +90,7 @@
   const isManager = u => u.role === 'admin' || u.role === 'superadmin';
   const person = id => { const u = get('users', id); return u ? { id: u.id, name: fullName(u) } : null; };
   const userJson = u => ({ id: u.id, username: u.username, full_name: fullName(u), short_name: shortName(u), first_name: u.first_name,
-    last_name: u.last_name, role: u.role, role_label: ROLE[u.role], is_active: u.is_active, email: u.email, phone: u.phone, last_login: u.last_login });
+    last_name: u.last_name, role: u.role, role_label: ROLE[u.role], is_active: u.is_active, email: u.email, phone: u.phone, last_login: u.last_login, ...(u.role === 'employee' ? {crm_access: u.crm_access || {}} : {}) });
   const effectiveTeacher = e => e.teacher || (e.group ? (get('groups', e.group) || {}).teacher || null : null);
   const isOpen = e => { const n = now(); return e.status === 'active' && new Date(e.access_from) <= n && (!e.access_until || n < new Date(e.access_until)); };
   const lessonCourse = l => get('modules', l.module).course;
@@ -264,7 +264,27 @@
     return v;
   }
   const requireRoles = (u, ...roles) => { if (!roles.includes(u.role)) throw denied(); };
-  const requireManager = u => requireRoles(u, 'admin', 'superadmin');
+  const scopes = ['clients', 'finance', 'courses', 'groups', 'enroll', 'audit'];
+  function requireManager(u, section, write = false) {
+    if (isManager(u)) return;
+    const access = u.role === 'employee' && scopes.includes(section) && u.crm_access?.[section];
+    if (access !== 'edit' && (write || access !== 'read')) throw denied();
+  }
+  function cleanGrants(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value) || !Object.keys(value).length ||
+        Object.entries(value).some(([k,v]) => !scopes.includes(k) || !['read','edit'].includes(v) || (k === 'audit' && v !== 'read')))
+      throw invalid({crm_access:'Выберите доступные разделы и уровни доступа.'});
+    return {...value};
+  }
+  function employeeLogin(value) {
+    if (!/^[\p{L}\p{N}_@.+-]{1,150}$/u.test(value)) throw invalid({username:'Проверьте написание логина.'});
+    return value;
+  }
+  async function employeeVerifier(password, salt = Array.from(crypto.getRandomValues(new Uint8Array(16)))) {
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt:Uint8Array.from(salt), iterations:210000}, key, 256);
+    return {salt, hash:Array.from(new Uint8Array(bits), n => n.toString(16).padStart(2, '0')).join('')};
+  }
 
   async function readFiles(form) {
     const files = form.getAll('files').filter(f => f && f.name);
@@ -287,15 +307,18 @@
   const route = (method, pattern, fn) => routes.push({ method, re: new RegExp('^' + pattern.replace(/:\w+/g, '(\\d+)') + '$'), fn });
 
   route('GET', 'auth/csrf', () => ({ ok: true }));
-  route('POST', 'auth/login', (me, d) => {
+  route('POST', 'auth/login', async (me, d) => {
     const u = db.users.find(x => x.username === String(d.username || '').trim().toLowerCase());
-    if (!u || u.password !== d.password || !u.is_active) throw invalid({ detail: 'Неверный логин или пароль' });
+    const matches = u?.role === 'employee'
+      ? u.verifier && typeof d.password === 'string' && (await employeeVerifier(d.password, u.verifier.salt)).hash === u.verifier.hash
+      : u && typeof d.password === 'string' && u.password === d.password;
+    if (!matches || !u.is_active) throw invalid({ detail: 'Неверный логин или пароль' });
     u.last_login = iso(now());
     localStorage.setItem(SESSION_KEY, String(u.id));
     return userJson(u);
   });
   route('POST', 'auth/logout', () => { localStorage.removeItem(SESSION_KEY); return { ok: true }; });
-  const cabinetOf = user => isManager(user) ? 'manage' : user.role;
+  const cabinetOf = user => isManager(user) || user.role === 'employee' ? 'manage' : user.role;
   route('GET', 'auth/me', me => ({...userJson(me), tour_seen:(me.tour_visits || []).includes(cabinetOf(me))}));
   route('POST', 'auth/cabinet-visit', (me, data) => {
     const cabinet = cabinetOf(me);
@@ -306,34 +329,73 @@
     return {first:true};
   });
 
+  route('GET', 'admin/options', (me, d, q) => {
+    const section = q.get('section');
+    if (!['clients','enroll','groups'].includes(section)) throw invalid({section:'Неизвестный справочник'});
+    requireManager(me, section, section !== 'clients');
+    const roles = ['teacher'];
+    if (section === 'enroll') roles.push('student');
+    if (section === 'clients') {
+      roles.push('admin','superadmin');
+      if (isManager(me)) roles.push('parent');
+    }
+    return {users:db.users.filter(u => u.is_active && (roles.includes(u.role) ||
+      (section === 'clients' && u.role === 'employee' && u.crm_access?.clients))).map(u =>
+      ({id:u.id, role:u.role, username:u.username, full_name:fullName(u), is_active:true})),
+      groups:section === 'groups' ? [] : db.groups.filter(g => !g.archived).map(({id,name}) => ({id,name})),
+      courses:section === 'groups' ? [] : db.courses.map(({id,title,status,price}) => ({id,title,status,price}))};
+  });
+
   route('GET', 'admin/users', (me, d, q) => {
     requireManager(me);
     const order = ['superadmin', 'admin', 'teacher', 'student', 'parent'];
     return db.users.filter(u => !q.get('role') || u.role === q.get('role'))
       .sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role) || a.last_name.localeCompare(b.last_name, 'ru') || a.username.localeCompare(b.username)).map(userJson);
   });
-  route('POST', 'admin/users', (me, d) => {
+  route('POST', 'admin/users', async (me, d) => {
     requireManager(me);
     const role = field(d, 'role');
     if (!ROLE[role]) throw invalid({ role: 'Неизвестная роль' });
     if ((role === 'superadmin' || role === 'admin') && me.role !== 'superadmin') throw denied('Администраторов создаёт только суперадминистратор');
-    const username = field(d, 'username').toLowerCase(), password = field(d, 'password');
+    const username = field(d, 'username').toLowerCase(), password = role === 'employee' ? d.password : field(d, 'password');
     const first_name = field(d, 'first_name');
     checkPassword(password);
     if (db.users.some(u => u.username === username)) throw invalid({ username: 'Такой логин уже есть' });
+    let credentials = {password};
+    if (role === 'employee') {
+      if (typeof password !== 'string' || !password.trim()) throw invalid({password:'Задайте пароль'});
+      employeeLogin(username);
+      credentials = {is_active:d.is_active === undefined || d.is_active === true, crm_access:cleanGrants(d.crm_access), verifier:await employeeVerifier(password)};
+    }
     const u = insert('users', { username, role, first_name, last_name: field(d, 'last_name', false), middle_name: '', email: field(d, 'email', false),
-      phone: field(d, 'phone', false), is_active: true, password, last_login: null });
-    audit(me, 'user.create', 'User', u.id, { role });
+      phone: field(d, 'phone', false), is_active: true, ...credentials, last_login: null });
+    audit(me, 'user.create', 'User', u.id, {role, ...(u.crm_access ? {crm_access:u.crm_access} : {})});
     return [201, userJson(u)];
   });
-  route('PATCH', 'admin/users/:id', (me, d, q, id) => {
+  route('PATCH', 'admin/users/:id', async (me, d, q, id) => {
     requireManager(me);
     const u = get('users', id); if (!u) throw notFound();
     if ((u.role === 'superadmin' || u.role === 'admin') && me.role !== 'superadmin') throw denied('Менять администраторов может только суперадминистратор');
-    const changes = {};
-    if ('is_active' in d) { u.is_active = !!d.is_active; changes.is_active = u.is_active; if (!u.is_active) revoke(u); }
-    if (d.password) { checkPassword(d.password); u.password = d.password; changes.password = 'changed'; revoke(u); }
-    for (const f of ['first_name', 'last_name', 'email', 'phone']) if (f in d) { u[f] = String(d[f]).trim(); changes[f] = u[f]; }
+    const changes = {}, update = {};
+    if (u.role === 'employee') {
+      if ('crm_access' in d) changes.crm_access = cleanGrants(d.crm_access);
+      if ('username' in d) {
+        changes.username = employeeLogin(field(d,'username').toLowerCase());
+        if (db.users.some(x => x.id !== u.id && x.username === changes.username)) throw invalid({username:'Такой логин уже есть'});
+      }
+      if ('first_name' in d) field(d, 'first_name');
+    }
+    if ('is_active' in d) changes.is_active = !!d.is_active;
+    for (const f of ['first_name','last_name','email','phone']) if (f in d) changes[f] = String(d[f]).trim();
+    Object.assign(update, changes);
+    if (d.password) {
+      checkPassword(d.password);
+      if (u.role === 'employee') update.verifier = await employeeVerifier(d.password);
+      else update.password = d.password;
+      changes.password = 'changed';
+    }
+    Object.assign(u, update);
+    if (d.password || !u.is_active) revoke(u);
     audit(me, 'user.update', 'User', u.id, changes);
     return userJson(u);
   });
@@ -346,12 +408,12 @@
     return { revoked: n };
   });
   route('GET', 'admin/groups', me => {
-    requireManager(me);
+    requireManager(me, 'groups');
     return db.groups.slice().sort((a, b) => a.archived - b.archived || a.name.localeCompare(b.name, 'ru')).map(g => ({ id: g.id, name: g.name,
       teacher: person(g.teacher), archived: g.archived, students: where('enrollments', e => e.group === g.id).length }));
   });
   route('POST', 'admin/groups', (me, d) => {
-    requireManager(me);
+    requireManager(me, 'groups', true);
     let teacher = null;
     if (d.teacher) { const t = get('users', d.teacher); if (!t || t.role !== 'teacher') throw notFound(); teacher = t.id; }
     const name = field(d, 'name');
@@ -360,16 +422,16 @@
     audit(me, 'group.create', 'StudyGroup', g.id);
     return [201, { id: g.id, name: g.name }];
   });
-  route('GET', 'admin/audit', me => { requireManager(me); return db.audit.map(a => ({ at: a.at, actor: person(a.actor), action: a.action, object: a.object, details: a.details })); });
+  route('GET', 'admin/audit', me => { requireManager(me, 'audit'); return db.audit.map(a => ({ at: a.at, actor: person(a.actor), action: a.action, object: a.object, details: a.details })); });
 
   route('GET', 'admin/courses', me => {
-    requireManager(me);
+    requireManager(me, 'courses');
     return db.courses.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).map(c => ({ id: c.id, title: c.title, direction: c.direction,
       status: c.status, status_label: CSTATUS[c.status], version: c.version, price: c.price || 0, access_mode_label: ACCESS[c.access_mode],
       lessons: courseLessons(c).length, students: where('enrollments', e => e.course === c.id).length }));
   });
   route('POST', 'admin/courses', (me, d) => {
-    requireManager(me);
+    requireManager(me, 'courses', true);
     const mode = d.access_mode || 'all';
     if (!ACCESS[mode]) throw invalid({ access_mode: 'Неизвестный режим' });
     const c = insert('courses', { title: field(d, 'title'), direction: field(d, 'direction', false), description: field(d, 'description', false),
@@ -377,9 +439,9 @@
     audit(me, 'course.create', 'Course', c.id);
     return [201, courseTree(c)];
   });
-  route('GET', 'admin/courses/:id', (me, d, q, id) => { requireManager(me); const c = get('courses', id); if (!c) throw notFound(); return courseTree(c); });
+  route('GET', 'admin/courses/:id', (me, d, q, id) => { requireManager(me, 'courses'); const c = get('courses', id); if (!c) throw notFound(); return courseTree(c); });
   route('PATCH', 'admin/courses/:id', (me, d, q, id) => {
-    requireManager(me);
+    requireManager(me, 'courses', true);
     const c = get('courses', id); if (!c) throw notFound();
     for (const f of ['title', 'direction', 'description']) if (f in d) c[f] = String(d[f]).trim();
     if ('price' in d) c.price = parsePrice(d);
@@ -388,7 +450,7 @@
     return courseTree(c);
   });
   route('POST', 'admin/courses/:id/publish', (me, d, q, id) => {
-    requireManager(me);
+    requireManager(me, 'courses', true);
     const c = get('courses', id); if (!c) throw notFound();
     if (!courseLessons(c).length) throw invalid({ detail: 'Нельзя опубликовать курс без уроков' });
     c.status = 'published'; c.version += 1; c.published_at = iso(now());
@@ -396,7 +458,7 @@
     return courseTree(c);
   });
   route('POST', 'admin/courses/:id/modules', (me, d, q, id) => {
-    requireManager(me);
+    requireManager(me, 'courses', true);
     const c = get('courses', id); if (!c) throw notFound();
     const order = Math.max(0, ...where('modules', m => m.course === c.id).map(m => m.order)) + 1;
     const m = insert('modules', { course: c.id, title: field(d, 'title'), order });
@@ -411,7 +473,7 @@
     if ('order' in d) l.order = parseInt(d.order, 10);
   }
   route('POST', 'admin/modules/:id/lessons', (me, d, q, id) => {
-    requireManager(me);
+    requireManager(me, 'courses', true);
     const m = get('modules', id); if (!m) throw notFound();
     field(d, 'title');
     const l = { module: m.id, order: Math.max(0, ...where('lessons', x => x.module === m.id).map(x => x.order)) + 1, title: '', body: '', video_url: '', video_duration: 0, opens_at: null, is_archived: false };
@@ -421,13 +483,13 @@
     return [201, { id: l.id, title: l.title }];
   });
   route('PATCH', 'admin/lessons/:id', (me, d, q, id) => {
-    requireManager(me);
+    requireManager(me, 'courses', true);
     const l = get('lessons', id); if (!l) throw notFound();
     lessonFields(l, d); audit(me, 'lesson.update', 'Lesson', l.id);
     return { id: l.id, title: l.title };
   });
   route('DELETE', 'admin/lessons/:id', (me, d, q, id) => {
-    requireManager(me);
+    requireManager(me, 'courses', true);
     const l = get('lessons', id); if (!l) throw notFound();
     // Урок с результатами учеников не удаляем, а убираем в архив
     const asg = where('assignments', a => a.lesson === l.id).map(a => a.id);
@@ -438,7 +500,7 @@
     return { archived: has };
   });
   route('POST', 'admin/lessons/:id/assignments', (me, d, q, id) => {
-    requireManager(me);
+    requireManager(me, 'courses', true);
     const l = get('lessons', id); if (!l) throw notFound();
     const a = insert('assignments', { lesson: l.id, title: field(d, 'title'), description: field(d, 'description', false),
       max_score: parseInt(d.max_score, 10) || 5, due_days: d.due_days ? parseInt(d.due_days, 10) : null, is_archived: false });
@@ -446,9 +508,9 @@
     return [201, { id: a.id, title: a.title }];
   });
 
-  route('GET', 'admin/enrollments', me => { requireManager(me); return db.enrollments.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).map(enrollmentJson); });
+  route('GET', 'admin/enrollments', me => { requireManager(me, 'enroll'); return db.enrollments.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).map(enrollmentJson); });
   route('POST', 'admin/enrollments', (me, d) => {
-    requireManager(me);
+    requireManager(me, 'enroll', true);
     const st = get('users', d.student), c = get('courses', d.course);
     if (!st || st.role !== 'student' || !c) throw notFound();
     let teacher = null, group = null;
@@ -462,7 +524,7 @@
     return [201, enrollmentJson(e)];
   });
   route('PATCH', 'admin/enrollments/:id', (me, d, q, id) => {
-    requireManager(me);
+    requireManager(me, 'enroll', true);
     const e = get('enrollments', id); if (!e) throw notFound();
     const changes = {};
     if (d.extend_days) { const base = Math.max(e.access_until ? new Date(e.access_until).getTime() : 0, Date.now()); e.access_until = iso(base + parseInt(d.extend_days, 10) * DAY); changes.access_until = e.access_until; }
@@ -789,7 +851,7 @@
     }
     if ('organization' in d) { if (d.organization && !get('organizations', d.organization)) throw notFound(); cl.organization = d.organization ? Number(d.organization) : null; }
     if ('manager' in d) {
-      if (d.manager) { const m = get('users', d.manager); if (!m || !isManager(m)) throw notFound(); cl.manager = m.id; } else cl.manager = null;
+      if (d.manager) { const m = get('users', d.manager); if (!m || (!isManager(m) && m.role !== 'employee')) throw notFound(); cl.manager = m.id; } else cl.manager = null;
     }
     if ('consent_ads' in d) cl.consent_ads = !!d.consent_ads;
     if (d.consent_pd && !cl.consent_pd_at) cl.consent_pd_at = iso(now());
@@ -800,7 +862,7 @@
   const getContract = id => { const k = get('contracts', id); if (!k) throw notFound(); return k; };
 
   route('GET', 'crm/clients', (me, d, q) => {
-    requireManager(me);
+    requireManager(me, 'clients');
     let list = db.clients.slice().sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
     const group = q.get('age_group');
     if (group && !['adult', 'child'].includes(group)) throw invalid({ age_group: 'Выберите группу клиентов' });
@@ -815,7 +877,7 @@
     return rows;
   });
   route('POST', 'crm/clients', (me, d) => {
-    requireManager(me);
+    requireManager(me, 'clients', true);
     const cl = { user: null, last_name: '', first_name: '', middle_name: '', phone: '', email: '', birth_date: null, snils: '', education: '',
       workplace: '', organization: null, status: 'new', source: 'other', manager: me.id, consent_pd_at: null, consent_ads: false, notes: '',
       created_at: iso(now()), updated_at: iso(now()) };
@@ -825,9 +887,9 @@
     audit(me, 'client.create', 'Client', cl.id);
     return [201, clientFull(cl)];
   });
-  route('GET', 'crm/clients/:id', (me, d, q, id) => { requireManager(me); return clientFull(getClient(id)); });
+  route('GET', 'crm/clients/:id', (me, d, q, id) => { requireManager(me, 'clients'); return clientFull(getClient(id)); });
   route('PATCH', 'crm/clients/:id', (me, d, q, id) => {
-    requireManager(me);
+    requireManager(me, 'clients', true);
     const cl = getClient(id), old = cl.status;
     const edited = { ...cl };
     applyClientFields(edited, d);
@@ -853,7 +915,7 @@
     return [201, clientFull(cl)];
   });
   route('POST', 'crm/clients/:id/events', (me, d, q, id) => {
-    requireManager(me);
+    requireManager(me, 'clients', true);
     const cl = getClient(id), kind = d.kind || 'note';
     if (!EV_KIND[kind] || kind === 'system') throw invalid({ kind: 'Неизвестный тип' });
     crmEvent(cl.id, field(d, 'text'), me, kind);
@@ -862,9 +924,9 @@
 
   const orgJson = o => ({ id: o.id, name: o.name, inn: o.inn, kpp: o.kpp, contact_name: o.contact_name, phone: o.phone, email: o.email,
     employees: where('clients', c => c.organization === o.id).length, contracts: where('contracts', k => k.organization === o.id).length });
-  route('GET', 'crm/organizations', me => { requireManager(me); return db.organizations.slice().sort((a, b) => a.name.localeCompare(b.name, 'ru')).map(orgJson); });
+  route('GET', 'crm/organizations', me => { requireManager(me, 'clients'); return db.organizations.slice().sort((a, b) => a.name.localeCompare(b.name, 'ru')).map(orgJson); });
   route('POST', 'crm/organizations', (me, d) => {
-    requireManager(me);
+    requireManager(me, 'clients', true);
     const inn = String(d.inn || '').replace(/\D/g, '');
     if (inn && ![10, 12].includes(inn.length)) throw invalid({ inn: 'ИНН — 10 цифр у организации или 12 у ИП' });
     const o = insert('organizations', { name: field(d, 'name'), inn, kpp: String(d.kpp || '').replace(/\D/g, '').slice(0, 9),
@@ -875,9 +937,9 @@
 
   const promoJson = p => ({ id: p.id, code: p.code, percent: p.percent, amount: p.amount ? r2(p.amount) : null, valid_until: p.valid_until,
     max_uses: p.max_uses, uses: where('contracts', k => k.promo === p.id).length, is_active: p.is_active });
-  route('GET', 'crm/promocodes', me => { requireManager(me); return db.promos.slice().sort((a, b) => b.is_active - a.is_active || a.code.localeCompare(b.code, 'ru')).map(promoJson); });
+  route('GET', 'crm/promocodes', me => { requireManager(me, 'finance'); return db.promos.slice().sort((a, b) => b.is_active - a.is_active || a.code.localeCompare(b.code, 'ru')).map(promoJson); });
   route('POST', 'crm/promocodes', (me, d) => {
-    requireManager(me);
+    requireManager(me, 'finance', true);
     const code = field(d, 'code').toUpperCase().replace(/\s/g, '');
     const percent = d.percent ? parseInt(d.percent, 10) : null, amount = parseMoney(d, 'amount', false);
     if ((percent === null) === (amount === null)) throw invalid({ percent: 'Укажите скидку в процентах или в рублях (что-то одно)' });
@@ -888,7 +950,7 @@
     return [201, promoJson(p)];
   });
   route('PATCH', 'crm/promocodes/:id', (me, d, q, id) => {
-    requireManager(me);
+    requireManager(me, 'finance', true);
     const p = get('promos', id); if (!p) throw notFound();
     if ('is_active' in d) p.is_active = !!d.is_active;
     audit(me, 'promo.update', 'PromoCode', p.id, { is_active: p.is_active });
@@ -903,7 +965,7 @@
   }
 
   route('POST', 'crm/contracts', (me, d) => {
-    requireManager(me);
+    requireManager(me, 'clients', true);
     const cl = getClient(d.client), course = get('courses', d.course); if (!course) throw notFound();
     const signed = parseDay(d, 'signed_at', todayStr()), payer = d.payer || 'client';
     if (!K_PAYER[payer]) throw invalid({ payer: 'Неизвестный плательщик' });
@@ -932,7 +994,7 @@
     return [201, contractJson(k)];
   });
   route('PATCH', 'crm/contracts/:id', (me, d, q, id) => {
-    requireManager(me);
+    requireManager(me, 'clients', true);
     const k = getContract(id);
     if ('status' in d) {
       if (!K_STATUS[d.status]) throw invalid({ status: 'Неизвестный статус' });
@@ -944,7 +1006,8 @@
     return contractJson(k);
   });
   route('POST', 'crm/contracts/:id/payments', (me, d, q, id) => {
-    requireManager(me);
+    requireManager(me, 'clients');
+    requireManager(me, 'finance', true);
     const k = getContract(id), ext = String(d.external_id || '').trim() || null;
     if (ext) {
       const dup = db.payments.find(p => p.external_id === ext);
@@ -968,7 +1031,8 @@
     return [201, { duplicate: false, payment: paymentJson(p), contract: contractJson(k) }];
   });
   route('POST', 'crm/contracts/:id/enroll', (me, d, q, id) => {
-    requireManager(me);
+    requireManager(me, 'clients');
+    requireManager(me, 'enroll', true);
     const k = getContract(id), cl = get('clients', k.client);
     if (k.enrollment) throw invalid({ detail: 'По этому договору ученик уже зачислен' });
     if (k.status !== 'active') throw invalid({ detail: 'Зачислить можно только по действующему договору' });
@@ -995,14 +1059,14 @@
       .sort((a, b) => b.paid_at.localeCompare(a.paid_at) || b.id - a.id);
   }
   route('GET', 'crm/payments', (me, d, q) => {
-    requireManager(me);
+    requireManager(me, 'finance');
     const rows = paymentsFiltered(q).slice(0, 500).map(p => paymentJson(p));
     const income = r2(rows.filter(r => r.kind === 'payment').reduce((s, r) => s + r.amount, 0));
     const refunds = r2(rows.filter(r => r.kind === 'refund').reduce((s, r) => s + r.amount, 0));
     return { rows, income, refunds, net: r2(income - refunds) };
   });
   route('GET', 'crm/summary', me => {
-    requireManager(me);
+    requireManager(me, 'finance');
     const today = todayStr(), monthStart = today.slice(0, 8) + '01';
     const in30 = ymd(Date.now() + 30 * DAY);
     const month = db.payments.filter(p => p.paid_at >= monthStart && p.paid_at <= today);
@@ -1026,7 +1090,7 @@
       clients_by_status: Object.entries(CL_STATUS).map(([status, label]) => ({ status, label, count: where('clients', c => c.status === status).length })) };
   });
   route('GET', 'crm/export', (me, d, q) => {
-    requireManager(me);
+    requireManager(me, q.get('kind') === 'payments' ? 'finance' : null);
     const kind = q.get('kind');
     let columns, rows;
     if (kind === 'clients') {

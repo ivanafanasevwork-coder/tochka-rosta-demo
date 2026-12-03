@@ -78,6 +78,9 @@
         'Раскройте «График платежей», чтобы увидеть даты и суммы. В «Истории оплат» перечислены зарегистрированные операции.')
     ],
     manage: [
+      topic('Настроить доступ сотруднику', 'Сотрудники', 'staff',
+        'Нажмите «Добавить сотрудника», укажите имя, логин и пароль. Для каждого нужного раздела выберите просмотр или просмотр и изменение.',
+        'Чтобы изменить права, заменить пароль или заблокировать вход, нажмите «Настроить» в строке сотрудника и сохраните изменения.'),
       topic('Посмотреть сводку центра', 'Сводка', 'overview',
         'На карточках показаны число клиентов, количество обучающихся, поступления за месяц и ожидаемые платежи на ближайшие 30 дней.',
         'Ниже видны статусы клиентов и просроченные платежи. Нажмите на имя должника, чтобы открыть карточку клиента. Для поиска по всей базе введите имя, фамилию или телефон в верхней строке.'),
@@ -232,7 +235,10 @@
   trigger.onclick = () => {
     const owner = page === 'manage' && document.body.dataset.role === 'superadmin';
     entries = owner ? [...topics.manage, ownerTopic] : topics[page];
-    dialog.querySelector('#guideRole').textContent = roles[owner?'superadmin':page];
+    if (page === 'manage' && document.body.dataset.role === 'employee') {
+      entries = entries.filter(t => crmCan(t.target));
+      dialog.querySelector('#guideRole').textContent = 'Кабинет сотрудника';
+    } else dialog.querySelector('#guideRole').textContent = roles[owner?'superadmin':page];
     if (finished || index < 0) contents(false);
     else article(index, false);
     dialog.showModal();

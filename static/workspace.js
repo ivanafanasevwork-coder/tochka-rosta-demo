@@ -19,11 +19,12 @@ async function loadCrmOverview() {
     '<div class="crm-stage"><div><span>' + esc(stage.label) + '</span><b>' + stage.count +
     '</b></div><progress aria-label="' + esc(stage.label) + '" max="' + (total || 1) + '" value="' + stage.count + '"></progress></div>').join('');
   const due = document.getElementById('crmDue');
+  const debtLink = crmCan('clients') ? 'button' : 'div';
   due.innerHTML = summary.debtors.length ? '<div class="crm-debt-total"><strong>' + rub(summary.debt_total) +
     '</strong><span>Общая задолженность</span></div>' + summary.debtors.slice(0, 3).map(d =>
-    '<button type="button" class="crm-due-item" data-open-client="' + d.client.id + '"><span><b>' + esc(d.client.name) +
+    '<' + debtLink + ' class="crm-due-item" data-open-client="' + d.client.id + '"><span><b>' + esc(d.client.name) +
     '</b><small>С ' + esc(dayStr(d.overdue_since)) + ' · ' + esc(d.contract.number) + '</small></span><strong>' +
-    rub(d.debt) + '</strong></button>').join('') : '<p class="crm-clear">Просроченных платежей нет.</p>';
+    rub(d.debt) + '</strong></' + debtLink + '>').join('') : '<p class="crm-clear">Просроченных платежей нет.</p>';
 }
 
 function setupCrmWorkspace(user) {

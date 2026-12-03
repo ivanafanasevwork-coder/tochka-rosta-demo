@@ -148,3 +148,37 @@
   .crm-support button { border: 1px solid #314957; margin-left: 5px; padding: 8px; }
   .crm-workspace .tab > h2:first-child { margin-top: 8px; }
 }
+
+/* Сотрудники и персональные доступы */
+.staff-dialog { margin: auto; padding: 0; width: min(620px, calc(100% - 24px)); max-height: 90dvh; overflow: auto;
+  border: 1px solid var(--line); border-radius: 18px; color: var(--text); background: var(--surface); }
+.staff-dialog::backdrop { background: rgb(7 22 34 / 62%); }
+.staff-dialog form { padding: clamp(16px,3vw,28px); }
+.staff-dialog-head, .staff-permission { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+.staff-dialog h2 { font-size: 23px; margin: 0; }
+.staff-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 20px 0; }
+.staff-fields label { display: grid; gap: 4px; font-size: 13px; }
+.staff-perms { border: 0; min-width: 0; }
+.staff-perms legend { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
+.staff-permission { padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.staff-permission small { display: block; color: var(--muted); margin-top: 2px; }
+.staff-permission select { width: 165px; flex: none; padding: 8px; font-size: 13px; }
+.staff-active, .staff-footer { margin-top: 16px; }
+.staff-footer { display: flex; justify-content: flex-end; }
+.staff-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.staff-tags span { font-size: 12px; background: var(--inset); color: var(--muted); padding: 4px 8px; border-radius: 6px; }
+.staff-empty p { margin-top: 6px; color: var(--muted); }
+@media (max-width: 520px) {
+  .staff-fields { grid-template-columns: 1fr; }
+  .staff-permission { align-items: stretch; flex-direction: column; gap: 5px; }
+  .staff-permission select { width: 100%; }
+}
+
+.crm-readonly :is(#courseForm,#groupForm,#enrollForm,#toggleNewClient,#newClientForm,#orgForm,#promoForm,#eventForm,#contractForm),
+.crm-readonly h2:has(+ :is(#courseForm,#groupForm,#enrollForm)),
+.crm-readonly h3:has(+ :is(#eventForm,#contractForm)),
+.crm-readonly #clientEdit [type=submit],
+.crm-readonly :is([data-promo],[data-extend],[data-toggle]),
+.crm-readonly #builder :is(form, #publishBtn, [data-del]),
+[data-role="employee"] :is(#guardianForm,[data-unlink],#accountForm),
+[data-role="employee"] h3:has(+ #accountForm) { display: none; }

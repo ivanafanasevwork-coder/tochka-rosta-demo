@@ -1,22 +1,21 @@
 // Кабинет администратора
-let users = [], groups = [], courses = [];
-
-async function loadRefs() {
-  [users, groups, courses] = await Promise.all([api('admin/users'), api('admin/groups'), api('admin/courses')]);
+async function loadRefs(section) {
+  const {users, groups, courses} = await api('admin/options?section=' + section);
+  const target = document.getElementById(section);
   const opts = (list, empty) => (empty ? `<option value="">${empty}</option>` : '') + list;
   const byRole = role => users.filter(u => u.role === role && u.is_active)
     .map(u => `<option value="${u.id}">${esc(u.full_name)} (${esc(u.username)})</option>`).join('');
-  document.querySelectorAll('.sel-student').forEach(s => s.innerHTML = byRole('student'));
-  document.querySelectorAll('.sel-teacher').forEach(s => s.innerHTML = opts(byRole('teacher'), '— не назначен —'));
-  document.querySelectorAll('.sel-group').forEach(s => s.innerHTML = opts(groups.filter(g => !g.archived)
+  target.querySelectorAll('.sel-student').forEach(s => s.innerHTML = byRole('student'));
+  target.querySelectorAll('.sel-teacher').forEach(s => s.innerHTML = opts(byRole('teacher'), '— не назначен —'));
+  target.querySelectorAll('.sel-group').forEach(s => s.innerHTML = opts(groups.filter(g => !g.archived)
     .map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join(''), '— без группы —'));
-  document.querySelectorAll('.sel-course').forEach(s => s.innerHTML = courses
+  target.querySelectorAll('.sel-course').forEach(s => s.innerHTML = courses
     .map(c => `<option value="${c.id}">${esc(c.title)}${c.status !== 'published' ? ' (черновик)' : ''}</option>`).join(''));
 }
 
 // ---------- Курсы ----------
 async function loadCourses() {
-  courses = await api('admin/courses');
+  const courses = await api('admin/courses');
   document.getElementById('coursesBox').innerHTML = courses.length ? courses.map(c => `
     <div class="card row">
       <div><b>${esc(c.title)}</b> ${badge(c.status === 'published' ? 'accepted' : 'in_progress', c.status_label)}
@@ -116,7 +115,7 @@ async function openBuilder(id) {
 
 // ---------- Зачисление ----------
 async function loadEnrollments() {
-  await loadRefs();
+  if (crmCan('enroll', true)) await loadRefs('enroll');
   const list = await api('admin/enrollments');
   document.getElementById('enrollBox').innerHTML = list.length ? `
     <div class="card table-wrap"><table>
@@ -144,7 +143,7 @@ async function loadEnrollments() {
 
 // ---------- Пользователи ----------
 async function loadUsers() {
-  await loadRefs();
+  const users = (await api('admin/users')).filter(u => u.role !== 'employee');
   document.getElementById('usersBox').innerHTML = `
     <div class="card table-wrap"><table>
       <thead><tr><th>ФИО</th><th>Логин</th><th>Роль</th><th>Последний вход</th><th>Статус</th><th></th></tr></thead>
@@ -175,7 +174,8 @@ async function loadUsers() {
 }
 
 async function loadGroups() {
-  await loadRefs();
+  if (crmCan('groups', true)) await loadRefs('groups');
+  const groups = await api('admin/groups');
   document.getElementById('groupsBox').innerHTML = groups.length ? groups.map(g => `
     <div class="card row"><div><b>${esc(g.name)}</b>${g.archived ? ' ' + badge('rejected', 'архив') : ''}
       <div class="meta">Преподаватель: ${esc(g.teacher ? g.teacher.name : 'не назначен')} · зачислений: ${g.students}</div></div></div>`).join('')
@@ -206,23 +206,26 @@ function bindForm(id, path, done, transform = d => d) {
 
 (async () => {
   try {
-    const me = await requireRole('admin', 'superadmin');
+    const me = await requireRole('admin', 'superadmin', 'employee');
     if (me.role !== 'superadmin') document.querySelector('#userForm option[value=admin]').remove();
     setupCrm(me);
     setupCrmWorkspace(me);
+    if (me.role !== 'employee') setupEmployees();
     const sections = {overview: loadCrmOverview, courses: loadCourses, clients: loadClients, finance: loadFinance,
-                      enroll: loadEnrollments, users: loadUsers, groups: loadGroups, audit: loadAudit};
+                      enroll: loadEnrollments, staff: loadEmployees, users: loadUsers, groups: loadGroups, audit: loadAudit};
     setupTabs(safe(async tab => {
       document.querySelector('.crm-nav [aria-current]')?.removeAttribute('aria-current');
       document.querySelector('.crm-nav .active').setAttribute('aria-current', 'page');
       window.scrollTo({top: 0, behavior: 'instant'});
       await sections[tab]();
     }));
+    const firstTab = configureStaffAccess();
     bindForm('courseForm', 'admin/courses', async r => { toast('Курс создан'); await loadCourses(); openBuilder(r.id); });
     bindForm('enrollForm', 'admin/enrollments', async () => { toast('Ученик зачислен, доступ открыт'); await loadEnrollments(); });
     bindForm('userForm', 'admin/users', async r => { toast('Пользователь создан: ' + r.username); await loadUsers(); });
     bindForm('groupForm', 'admin/groups', async () => { toast('Группа создана'); await loadGroups(); });
-    await safe(loadCrmOverview)();
+    if (!firstTab) return;
+    await safe(sections[firstTab])();
     await enableCabinetTour(me);
   } catch (e) { toast(e.message, true); }
 })();

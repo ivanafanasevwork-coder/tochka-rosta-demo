@@ -6,7 +6,7 @@
   <title>Демо · Администрирование — «Точка Роста»</title>
   <script src="../static/theme.js?v=49940e0dbc37"></script>
   <link rel="stylesheet" href="../static/style.css?v=6385565693f6">
-  <link rel="stylesheet" href="../static/manage.css?v=7c37dd3f52c5">
+  <link rel="stylesheet" href="../static/manage.css?v=db5ce1d63493">
   <link rel="stylesheet" href="../static/demo.css?v=737cd38361d1">
 </head>
 <body class="crm-page">
@@ -45,6 +45,7 @@
           <button type="button" data-tab="enroll"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-enroll"/></svg>Зачисление</button>
         </div>
         <div class="nav-group"><span class="nav-caption">Управление</span>
+          <button type="button" data-tab="staff"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-users"/></svg>Сотрудники</button>
           <button type="button" data-tab="users"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-users"/></svg>Пользователи</button>
           <button type="button" data-tab="audit"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-audit"/></svg>Журнал действий</button>
         </div>
@@ -201,6 +202,12 @@
       <div id="enrollBox"></div>
     </section>
 
+    <section class="tab" id="staff" aria-labelledby="staffTitle">
+      <div class="row crm-toolbar"><h2 id="staffTitle">Сотрудники</h2>
+        <button type="button" class="crm-add" id="newEmployee">+ Добавить сотрудника</button></div>
+      <div id="employeeList"></div>
+    </section>
+
     <!-- Пользователи -->
     <section class="tab" id="users">
       <h2>Новый пользователь</h2>
@@ -244,13 +251,31 @@
     </div>
   </div>
 
-  <script src="../static/demo-api.js?v=5c99b21ffde1"></script>
-  <script src="../static/api.js?v=a35a85c89428"></script>
+  <dialog id="employeeEditor" class="staff-dialog" aria-labelledby="employeeTitle">
+    <form id="employeeForm">
+      <div class="staff-dialog-head"><h2 id="employeeTitle">Новый сотрудник</h2>
+        <button type="button" class="secondary small" data-close-staff>Закрыть</button></div>
+      <div class="staff-fields">
+        <label>Имя<input name="first_name" required maxlength="150"></label>
+        <label>Фамилия<input name="last_name" maxlength="150"></label>
+        <label>Логин<input name="username" required maxlength="150" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <label><span id="employeePasswordLabel">Пароль</span><input type="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="От 8 символов"></label>
+      </div>
+      <fieldset class="staff-perms"><legend>Доступ к разделам</legend><div id="employeeGrants"></div></fieldset>
+      <label class="check staff-active"><input type="checkbox" name="is_active" checked> Разрешить вход в CRM</label>
+      <p class="error" role="alert" id="employeeError"></p>
+      <div class="staff-footer"><button type="submit">Сохранить</button></div>
+    </form>
+  </dialog>
+
+  <script src="../static/demo-api.js?v=9a514ea3dc9b"></script>
+  <script src="../static/api.js?v=8c7281f9f167"></script>
   <script src="../static/tour.js?v=ee65cfb8d14f"></script>
-  <script src="../static/crm-tour.js?v=ca55a89b4ca8"></script>
-  <script src="../static/guide.js?v=ed5bbb4f0ce1"></script>
-  <script src="../static/crm.js?v=c3a3f4eed8c8"></script>
-  <script src="../static/workspace.js?v=6d0254e7b207"></script>
-  <script src="../static/manage.js?v=dea499595f35"></script>
+  <script src="../static/crm-tour.js?v=3c6d5c166c27"></script>
+  <script src="../static/guide.js?v=0a96c8d3e0eb"></script>
+  <script src="../static/crm.js?v=0d1d138cf84b"></script>
+  <script src="../static/workspace.js?v=0619f23fafdf"></script>
+  <script src="../static/employees.js?v=d35ca6f740fa"></script>
+  <script src="../static/manage.js?v=04a423432edd"></script>
 </body>
 </html>

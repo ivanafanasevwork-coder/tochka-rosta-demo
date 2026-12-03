@@ -15,8 +15,9 @@ const dayStr = s => s ? new Date(s + (s.length === 10 ? 'T12:00:00' : '')).toLoc
 let crmMe = null, crmOrgs = [], crmManagers = [];
 
 async function crmRefs() {
-  [crmOrgs, crmManagers] = await Promise.all([api('crm/organizations'),
-    api('admin/users').then(us => us.filter(u => (u.role === 'admin' || u.role === 'superadmin') && u.is_active))]);
+  const [orgs, refs] = await Promise.all([api('crm/organizations'), api('admin/options?section=clients')]);
+  crmOrgs = orgs;
+  crmManagers = refs.users.filter(u => ['admin', 'superadmin', 'employee'].includes(u.role));
 }
 const orgOptions = sel => '<option value="">— нет —</option>' + crmOrgs.map(o => `<option value="${o.id}"${o.id === sel ? ' selected' : ''}>${esc(o.name)}</option>`).join('');
 const managerOptions = sel => '<option value="">— не назначен —</option>' + crmManagers.map(u => `<option value="${u.id}"${u.id === sel ? ' selected' : ''}>${esc(u.full_name)}</option>`).join('');
@@ -82,9 +83,13 @@ async function loadClients() {
 
 async function openClient(id) {
   const request = ++clientViewRequest;
-  const [c, courseList, teachers, groupList, parents] = await Promise.all([api('crm/clients/' + id), api('admin/courses'),
-    api('admin/users?role=teacher'), api('admin/groups'), api('admin/users?role=parent')]);
+  const [c, refs, orgs] = await Promise.all([api('crm/clients/' + id), api('admin/options?section=clients'), api('crm/organizations')]);
+  const {courses: courseList, groups: groupList} = refs;
+  const teachers = refs.users.filter(u => u.role === 'teacher');
+  const parents = refs.users.filter(u => u.role === 'parent');
   if (request !== clientViewRequest) return;
+  crmOrgs = orgs;
+  crmManagers = refs.users.filter(u => ['admin', 'superadmin', 'employee'].includes(u.role));
   selectSegment(c.age_group);
   document.getElementById('clientList').hidden = true;
   const box = document.getElementById('clientCard');
@@ -184,6 +189,9 @@ async function openClient(id) {
       <div class="wide"><button type="submit">Оформить договор</button></div>
     </form>`;
 
+  if (!crmCan('clients', true)) {
+    box.querySelectorAll('#clientEdit input, #clientEdit select, #clientEdit textarea, #clientStatus, [data-kstatus]').forEach(el => el.disabled = true);
+  }
   document.getElementById('startCardTour').onclick = () => document.getElementById('startCrmTour').click();
   document.getElementById('backClients').onclick = safe(loadClients);
   document.getElementById('clientStatus').onchange = safe(async e => {
@@ -279,7 +287,7 @@ function contractHtml(k, teacherOpts, groupOpts) {
           ${p.external_id ? `<div class="meta">операция ${esc(p.external_id)}</div>` : ''}</td></tr>`).join('')}</table>` : '<div class="meta">Платежей нет</div>'}
       </div>
     </div>
-    ${k.status === 'active' || k.status === 'done' ? `
+    ${crmCan('finance', true) && (k.status === 'active' || k.status === 'done') ? `
     <form class="inline-form pay-form" data-pay="${k.id}">
       <select name="kind" class="small-select"><option value="payment">Оплата</option><option value="refund">Возврат</option></select>
       <input name="amount" type="number" min="1" step="0.01" required placeholder="Сумма, ₽" value="${k.next_payment ? k.next_payment.amount : ''}">
@@ -289,7 +297,7 @@ function contractHtml(k, teacherOpts, groupOpts) {
       <input name="external_id" placeholder="№ операции" title="Номер операции из банка или платёжного сервиса: повтор с тем же номером не запишется дважды">
       <button type="submit" class="small">Записать</button>
     </form>` : ''}
-    ${!k.enrollment_id && k.status === 'active' ? `
+    ${crmCan('enroll', true) && !k.enrollment_id && k.status === 'active' ? `
     <form class="inline-form enroll-form" data-enroll="${k.id}">
       <span class="meta">Зачислить на курс:</span>
       <select name="teacher" class="small-select">${teacherOpts}</select>
@@ -337,7 +345,10 @@ async function loadFinance() {
         <td>${esc(p.method_label)}${p.external_id ? `<div class="meta">${esc(p.external_id)}</div>` : ''}</td>
         <td>${esc(p.client.name)}</td><td>${esc(p.payer)}</td><td>${esc(p.contract.number)}<div class="meta">${esc(p.contract.course)}</div></td></tr>`).join('')}</tbody></table></div>`
       : '<div class="card empty">Платежей за период нет</div>'}`;
-  document.querySelectorAll('#finance [data-client]').forEach(tr => tr.onclick = safe(async () => { showTab('clients'); await openClient(+tr.dataset.client); }));
+  document.querySelectorAll('#finance [data-client]').forEach(tr => {
+    if (crmCan('clients')) tr.onclick = safe(async () => { showTab('clients'); await openClient(+tr.dataset.client); });
+    else tr.style.cursor = 'default';
+  });
   document.getElementById('promoBox').innerHTML = promos.length ? `
     <div class="card table-wrap"><table>
       <thead><tr><th>Промокод</th><th>Скидка</th><th>Действует до</th><th>Применён</th><th></th></tr></thead>

@@ -30,7 +30,14 @@
     if (document.querySelector('.crm-tour')) return;
     const onCard = document.querySelector('#clients.active #clientCard:not([hidden])');
     const returnTo = document.activeElement?.id === 'startCardTour' ? document.activeElement : launcher;
-    const steps = onCard ? clientCard.filter(s => document.querySelector(s.selector)) : overview;
+    const staffRoute = () => [...document.querySelectorAll('.crm-nav [data-tab]:not([hidden])')].map(button => {
+      const tab = button.dataset.tab;
+      const settings = staffSections[tab];
+      return step(tab, 'nav [data-tab="' + tab + '"]', button.textContent.trim(),
+        settings ? settings[1] + (crmCan(tab, true) ? ' Вы можете вносить изменения.' : ' Вам доступен просмотр.') : 'Здесь собраны показатели центра.');
+    });
+    const steps = onCard ? clientCard.filter(s => document.querySelector(s.selector)?.getClientRects().length)
+      : crmMe.role === 'employee' ? staffRoute() : overview;
     const form = document.getElementById('newClientForm');
     const initiallyHidden = form.hidden;
     runPlatformTour({steps, label:onCard ? 'Карточка клиента' : 'Обучение в CRM', returnTo,
