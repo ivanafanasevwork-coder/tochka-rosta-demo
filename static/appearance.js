@@ -5,7 +5,7 @@
   const root = document.documentElement;
   const presets = {default:'Фирменный', forest:'Туманный лес', lake:'Горное озеро', coast:'Морской закат'};
   const colors = {brand:'Фирменный', '#2878bd':'Лазурь', '#765cc3':'Ирис', '#b86337':'Терракота', '#b14976':'Пион'};
-  const swatchColor = value => value === 'brand' ? '#378363' : value;
+  const swatchColor = value => value === 'brand' ? (app.value.style === 'school' ? '#89c765' : '#378363') : value;
   let database;
   function openLibrary() {
     if (!database) {
@@ -86,6 +86,10 @@
         <figcaption><b>Предпросмотр</b><span data-preview-name></span></figcaption>
       </figure>
       <div class="ap-controls">
+        <fieldset><legend>Стиль интерфейса</legend><div class="ap-styles">
+          ${choice('style','platform','Платформа','<i class="ap-style-platform" aria-hidden="true"></i>Платформа')}
+          ${choice('style','school','Сайт центра','<i class="ap-style-school" aria-hidden="true"></i>Сайт центра')}
+        </div></fieldset>
         <fieldset><legend>Фон рабочего пространства</legend>
           <div class="ap-gallery">${Object.entries(presets).map(([id,label])=>choice('wallpaper',id,label,'<span class="ap-landscape ap-landscape-'+id+'"></span><span>'+label+'</span>')).join('')}</div>
           <div class="ap-upload"><button type="button" data-upload>${uploadIcon} Загрузить свой фон</button><small>JPG, PNG или WebP · до 20 МБ</small>
@@ -115,6 +119,7 @@
       input.value = state[input.dataset.range];
       input.previousElementSibling.textContent = input.value + '%';
     });
+    find('[data-setting="accent"][data-value="brand"] i').style.background = swatchColor('brand');
     find('.ap-color input').value = swatchColor(state.accent);
     find('.ap-color').classList.toggle('ap-selected', !(state.accent in colors));
     find('[data-veil-row]').hidden = state.wallpaper === 'default';

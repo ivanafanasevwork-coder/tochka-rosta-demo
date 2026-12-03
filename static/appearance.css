@@ -182,3 +182,31 @@
   :root[data-wallpaper] body { background: Canvas; }
   .appearance-dialog [aria-pressed="true"] { outline: 2px solid Highlight; }
 }
+.ap-styles {display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.ap-styles button {display:flex;align-items:center;gap:8px;min-width:0;padding:9px;border:1px solid var(--line);border-radius:12px;background:var(--inset);color:var(--text);text-align:left;}
+.ap-styles button[aria-pressed=true] {border-color:var(--green-d);box-shadow:inset 0 0 0 1px var(--green-d);}
+.ap-styles i {display:block;flex:none;width:30px;height:25px;border:1px solid #0002;border-radius:6px;}
+.ap-style-platform {background:linear-gradient(90deg,#172d42 28%,transparent 28%),linear-gradient(#dfe9eb 45%,#579376 46%);}
+.ap-style-school {background:linear-gradient(90deg,#292420 28%,transparent 28%),linear-gradient(#fafaf7 45%,#89c765 46%);}
+:root[data-design=school] body {
+ --bg:#f7f7f5;--surface:#fff;--inset:#f5f5f1;--text:#292420;--muted:#655f57;--line:#deded6;--edge:#858575;
+ --side:#292420;--side-light:#403a34;--side-ink:#f5f5ee;--track:#edefe8;
+ --brand-panel:#302c25;--brand-rule:#89c765;--course-glow:#47613b;
+ --ap-brand-art:repeating-radial-gradient(ellipse at 120% 145%,transparent 0 16px,#c5eaab50 17px 18px,transparent 19px 36px),linear-gradient(125deg,#292420,#3f5837);
+}
+:root[data-design=school]:not([data-custom-accent]) body {
+ --green:#89c765;--green-h:#a0d781;--green-d:#3a642d;--on-green:#20291b;--green-bg:#eaf3e3;--ring:#50743c;--accent-bar:#649d4c;
+}
+:root[data-design=school][data-theme=dark] body {
+ --bg:#211e1b;--surface:#302c28;--inset:#272421;--text:#f7f6ef;--muted:#c0bcb0;--line:#4c473f;--edge:#797469;--track:#3e3a35;
+}
+:root[data-design=school][data-theme=dark]:not([data-custom-accent]) body {--green-d:#add98a;--green-bg:#34442e;--ring:#a8dc8c;}
+:root[data-design=school][data-glass] body {--glass-tint:rgb(249 249 239 / var(--panel-alpha,.7));}
+:root[data-design=school][data-glass][data-theme=dark] body {--glass-tint:rgb(47 43 37 / var(--panel-alpha,.7));}
+:root[data-design=school][data-wallpaper=default] :is(.crm-hero,.login-brand) {background:var(--ap-brand-art);}
+:root[data-design=school] .crm-hero-art {opacity:.38;}
+:root[data-design=school] :is(.crm-nav,.crm-support) .crm-icon {color:#c8dabd;}
+:root[data-design=school]:not([data-custom-accent]) .crm-nav button.active {color:#effae7;background:#404d35;border-color:#61744f;box-shadow:inset 3px 0 #89c765;}
+:root[data-design=school]:not([data-custom-accent]) .crm-add {background:#89c765;color:#20291b;}
+:root[data-design=school] :is(.crm-add,.profile-actions button,.ap-done,.chat-head [data-add-members]) {border-radius:999px;}
+:root[data-design=school] :is(.crm-brand,.crm-sidebar,.crm-support) {border-color:#514b42;}

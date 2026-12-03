@@ -2,6 +2,9 @@ const WorkChat = (() => {
   const section=document.getElementById('messenger');
   const $=s=>section.querySelector(s);
   let directory, rooms=[], active=0, messages=[], hasOlder=false, selectedCard=null, poll, sequence=0;
+  let selectedFiles=[];
+  const fileIds=new WeakMap();
+  const requestedRoom=()=>Number(location.hash.match(/^#room-(\d+)$/)?.[1]) || 0;
   let previousList='', firstLoad=true, mobileList=true, readThrough=0, syncing=false, sending=false;
   const drafts=new Map(), retryKeys=new Map(), emojiList=['👍','❤️','🔥','🎉','✅','👀'];
   const glyphs={
@@ -12,7 +15,7 @@ const WorkChat = (() => {
     users:'<circle cx="9" cy="8" r="3"/><path d="M2 20v-2a7 7 0 0 1 14 0v2m0-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5"/>',
     search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>',close:'<path d="m6 6 12 12m0-12L6 18"/>'};
   const icon=key=>'<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+glyphs[key]+'</svg>';
-  const avatar=(label,id,group)=>`<span aria-hidden="true" class="chat-avatar hue-${id%5}">${group?icon('users'):esc(label.split(/\s+/).slice(0,2).map(s=>s[0]).join(''))}</span>`;
+  const avatar=(label,id,group,person)=>`<span aria-hidden="true" class="chat-avatar hue-${id%5}">${group?icon('users'):esc(StaffHub.initials(label))+StaffHub.photo(person)}</span>`;
   const current=()=>rooms.find(r=>r.id===active);
   const visible=()=>section.classList.contains('active') && !document.hidden;
   const apiRoom=(id,path)=>'chat/rooms/'+id+'/'+path;
@@ -38,17 +41,33 @@ const WorkChat = (() => {
     const q=$('[data-search-rooms]').value.trim().toLocaleLowerCase();
     const matches=rooms.filter(r=>r.title.toLocaleLowerCase().includes(q));
     const html=matches.map(r=>`<button type="button" class="chat-room" data-room="${r.id}" aria-pressed="${r.id===active}">
-      ${avatar(r.title,r.id,r.group)}<span><b>${esc(r.title)}</b><small>${r.group?'Участников: '+r.members.length:'Личная переписка'}</small></span>
+      ${avatar(r.title,r.id,r.group,r.members.find(u=>u.id!==directory.me))}<span><b>${esc(r.title)}</b><small>${r.group?'Участников: '+r.members.length:'Личная переписка'}</small></span>
       ${r.mentioned?'<i aria-label="Вас упомянули">@</i>':''}${r.unread?'<i>'+r.unread+'</i>':''}</button>`).join('') ||
       '<p class="chat-muted">'+(q?'Чаты не найдены.':'Здесь появятся ваши чаты.')+'</p>';
-    if(html!==previousList){$('[data-rooms]').innerHTML=html;previousList=html;}
+    if(html!==previousList){$('[data-rooms]').innerHTML=html;previousList=html;StaffHub.hydrate($('[data-rooms]'));}
   }
   function header() {
     const r=current();$('[data-discussion]').hidden=!r;$('[data-chat-empty]').hidden=!!r;
     section.classList.toggle('chat-list-open',mobileList || !r);
     if(!r)return;
+    const peer=r.members.find(u=>u.id!==directory.me), face=$('[data-room-face]');
+    const faceKey=JSON.stringify([r.id,r.title,peer?.avatar]);
+    if(face.dataset.key!==faceKey){
+      face.dataset.key=faceKey;face.innerHTML=avatar(r.title,r.id,r.group,peer);StaffHub.hydrate(face);
+    }
     $('[data-heading]').textContent=r.title;$('[data-subtitle]').textContent=r.group?'Участников: '+r.members.length:'Личная переписка';
     $('[data-add-members]').hidden=!r.group;$('[data-attach]').hidden=!directory.can_share;
+  }
+  function attachments(files) {
+    return files.map(f=>{
+      const path='files/'+Number(f.id),name=esc(f.name),size=formatSize(f.size);
+      const preview=f.kind==='image'?'<img loading="lazy" data-media="'+path+'" alt="'+name+'">':
+        f.kind==='video'?'<video controls playsinline preload="metadata" data-media="'+path+'" aria-label="'+name+'"></video>':'';
+      return '<div class="chat-file">'+preview+'<a data-media="'+path+'?download=1" download="'+name+'"><span aria-hidden="true">↓</span><b>'+name+'</b><small>'+size+'</small></a></div>';
+    }).join('');
+  }
+  function formatSize(bytes) {
+    return bytes<1024?bytes+' Б':bytes<1048576?Math.ceil(bytes/1024)+' КБ':(bytes/1048576).toLocaleString('ru-RU',{maximumFractionDigits:1})+' МБ';
   }
   function markup(m,prev) {
     const r=current(),stamp=!prev || day(prev.at)!==day(m.at)?'<div class="chat-date">'+esc(day(m.at))+'</div>':'';
@@ -57,7 +76,7 @@ const WorkChat = (() => {
       `<button type="button" class="chat-shared" data-client-link="${m.client.id}"><small>Карточка клиента</small><b>${esc(m.client.name)} ↗</b></button>`):'';
     return stamp+`<article data-msg="${m.id}" class="chat-msg ${m.mine?'mine':''}"><div class="chat-bubble">
       ${r.group && !m.mine?'<b class="chat-author">'+esc(m.name)+'</b>':''}
-      <div class="chat-text">${m.deleted?'<em>Сообщение удалено</em>':richText(m.text,r.members)}</div>${card}
+      <div class="chat-text">${m.deleted?'<em>Сообщение удалено</em>':richText(m.text,r.members)}</div>${card}${m.deleted?'':attachments(m.files || [])}
       <div class="chat-meta"><time>${clock(m.at)}</time>${m.deleted?'':`<details class="chat-menu"><summary aria-label="Действия с сообщением" title="Действия с сообщением">···</summary><div>
         ${emojiList.map(x=>`<button type="button" data-react="${x}" title="Реакция ${x}">${x}</button>`).join('')}
         ${m.mine?'<button type="button" class="chat-delete" data-delete>Удалить</button>':''}</div></details>`}</div>
@@ -70,18 +89,39 @@ const WorkChat = (() => {
     messageKey=key;
     const pane=$('[data-thread]'), near=pane.scrollHeight-pane.scrollTop-pane.clientHeight<75,old=pane.scrollHeight,top=pane.scrollTop;
     const menu=pane.querySelector('details[open]')?.closest('[data-msg]')?.dataset.msg;
-    pane.innerHTML=(hasOlder?'<button type="button" class="chat-earlier" data-earlier>Ранее</button>':'')+
+    const next=document.createElement('template');
+    next.innerHTML=(hasOlder?'<button type="button" class="chat-earlier" data-earlier>Ранее</button>':'')+
       (messages.map((m,i)=>markup(m,messages[i-1])).join('') || '<p class="chat-blank">Начните переписку</p>');
+    let cursor=pane.firstElementChild;
+    const existing=new Map([...pane.querySelectorAll('[data-msg]')].map(el=>[el.dataset.msg,el]));
+    for(const node of [...next.content.children]) {
+      const id=node.dataset.msg, prior=id && existing.get(id);
+      let item=node;
+      if(id){
+        const value=node.outerHTML;
+        if(prior?._markup===value)item=prior;
+        else node._markup=value;
+      }else if(cursor?.isEqualNode(node))item=cursor;
+      if(cursor!==item){
+        if(cursor && cursor.dataset.msg===id && id)cursor.replaceWith(item);
+        else pane.insertBefore(item,cursor);
+      }
+      cursor=item.nextElementSibling;
+    }
+    while(cursor){const nextNode=cursor.nextElementSibling;cursor.remove();cursor=nextNode;}
+    StaffHub.hydrate(pane);
     if(menu)pane.querySelector('[data-msg="'+menu+'"] details')?.setAttribute('open','');
     if(prepend)pane.scrollTop=top+pane.scrollHeight-old;
     else if(forceBottom || near)pane.scrollTop=pane.scrollHeight;
     else pane.scrollTop=top;
   }
   function drawCard() {
+    const list=$('[data-file-chips]');
+    list.innerHTML=selectedFiles.map((f,i)=>'<span>'+esc(f.name)+' · '+formatSize(f.size)+' <button type="button" data-remove-file="'+i+'" aria-label="Убрать '+esc(f.name)+'">×</button></span>').join('');
     const chip=$('[data-chip]');chip.hidden=!selectedCard;
     chip.innerHTML=selectedCard?esc(selectedCard.name)+' <button type="button" data-unattach aria-label="Убрать карточку">×</button>':'';
   }
-  function remember() {if(active)drafts.set(active,{text:$('[data-compose]').value,card:selectedCard});}
+  function remember() {if(active)drafts.set(active,{text:$('[data-compose]').value,card:selectedCard,files:selectedFiles});}
   async function sync() {
     const version=++sequence, id=active;
     const thread=$('[data-thread]');
@@ -93,7 +133,16 @@ const WorkChat = (() => {
       olderOnScreen?api(apiRoom(id,'messages?before='+(Number(olderOnScreen.dataset.msg)+1))):null]);
     if(version!==sequence || !visible())return;
     rooms=list;drawRooms();
-    if(!id && list.length && firstLoad){firstLoad=false;await selectRoom(list[0].id,false);return;}
+    if(!id && firstLoad){
+      firstLoad=false;
+      const requested=requestedRoom();
+      if(requested){
+        if(list.some(r=>r.id===requested))await selectRoom(requested);
+        else {header();setStatus('Чат недоступен. Выберите другой чат.');}
+        return;
+      }
+      if(list.length && !matchMedia('(max-width:700px)').matches){await selectRoom(list[0].id,false);return;}
+    }
     header();if(!id || !current())return;
     const rows=page.messages;
     if(olderPage){
@@ -106,15 +155,15 @@ const WorkChat = (() => {
     else {messages=old.concat(rows);if(!old.length)hasOlder=page.older;}
     drawMessages();
     const last=rows.at(-1)?.id || 0;
-    if(last>readThrough && !(mobileList && matchMedia('(max-width:700px)').matches)){
+    if(last>readThrough && thread.scrollHeight-thread.scrollTop-thread.clientHeight<100 && !(mobileList && matchMedia('(max-width:700px)').matches)){
       await api(apiRoom(id,'read'),{method:'POST',body:{upto:last}});
-      if(version===sequence){readThrough=last;current().unread=0;current().mentioned=false;drawRooms();}
+      if(version===sequence){readThrough=last;current().unread=0;current().mentioned=false;drawRooms();window.dispatchEvent(new Event('staff-chat-read'));}
     }
   }
   async function selectRoom(id,fromClick=true) {
     remember();active=id;readThrough=0;messages=[];hasOlder=false;messageKey='';firstLoad=false;
-    if(fromClick)mobileList=false;
-    const draft=drafts.get(id);selectedCard=draft?.card || null;$('[data-compose]').value=draft?.text || '';
+    if(fromClick){mobileList=false;history.replaceState(null,'','#room-'+id);}
+    const draft=drafts.get(id);selectedCard=draft?.card || null;selectedFiles=draft?.files || [];$('[data-compose]').value=draft?.text || '';
     $('[data-suggest]').hidden=true;drawCard();setStatus('');drawRooms();header();
     $('[data-thread]').innerHTML='';await sync();$('[data-thread]').scrollTop=$('[data-thread]').scrollHeight;
   }
@@ -138,8 +187,8 @@ const WorkChat = (() => {
     function people(){
       const q=find('[data-query]').value.trim().toLowerCase();
       const arr=directory.people.filter(u=>u.id!==directory.me && (!adding || !room.members.some(m=>m.id===u.id)) && (u.name+' '+u.username+' '+u.role).toLowerCase().includes(q));
-      find('.chat-people').innerHTML=arr.map(u=>`<label class="chat-person">${avatar(u.name,u.id,false)}<span><b>${esc(u.name)}</b><small>${esc(u.role)} · @${esc(u.username)}</small></span><input type="${group?'checkbox':'radio'}" name="chat-person" value="${u.id}" ${selected.has(u.id)?'checked':''}></label>`).join('') || '<p class="chat-muted">Нет подходящих сотрудников.</p>';
-      find('[data-confirm]').disabled=!selected.size;
+      find('.chat-people').innerHTML=arr.map(u=>`<label class="chat-person">${avatar(u.name,u.id,false,u)}<span><b>${esc(u.name)}</b><small>${esc(u.role)} · @${esc(u.username)}</small></span><input type="${group?'checkbox':'radio'}" name="chat-person" value="${u.id}" ${selected.has(u.id)?'checked':''}></label>`).join('') || '<p class="chat-muted">Нет подходящих сотрудников.</p>';
+      StaffHub.hydrate(find('.chat-people'));find('[data-confirm]').disabled=!selected.size;
     }
     async function cards() {
       const query=find('[data-query]').value.trim(), rev=++searchSeq;
@@ -148,7 +197,7 @@ const WorkChat = (() => {
         const items=await api('crm/clients?q='+encodeURIComponent(query));
         if(!modal.open || rev!==searchSeq)return;
         find('.chat-people').replaceChildren(...items.slice(0,25).map(c=>{
-          const b=document.createElement('button');b.type='button';b.className='chat-person';b.textContent=c.full_name+' · '+(c.phone || c.email || ageGroups[c.age_group]);
+          const b=document.createElement('button');b.type='button';b.className='chat-person';b.textContent=c.full_name+' · '+(c.phone || c.email || ({adult:'Взрослый',child:'Ребёнок'}[c.age_group] || ''));
           b.onclick=()=>{selectedCard={id:c.id,name:c.full_name};drawCard();modal.close();$('[data-compose]').focus();};return b;
         }));if(!items.length)find('.chat-people').textContent='Клиенты не найдены.';
       }catch(err){stat.textContent=err.message;}
@@ -191,15 +240,22 @@ const WorkChat = (() => {
   }
   async function send(){
     const id=active, field=$('[data-compose]'), text=field.value.trim(),client=selectedCard?.id || null;
-    if(!id || (!text && !client) || sending)return;
-    const signature=JSON.stringify([text,client]), previous=retryKeys.get(id);
+    const files=selectedFiles.slice();
+    if(!id || (!text && !client && !files.length) || sending)return;
+    const signature=JSON.stringify([text,client,files.map(f=>fileIds.get(f))]), previous=retryKeys.get(id);
     const nonce=previous?.signature===signature?previous.nonce:messageNonce();
     retryKeys.set(id,{signature,nonce});sending=true;$('[data-send]').disabled=true;setStatus('');
     try{
-      await api(apiRoom(id,'messages'),{method:'POST',body:{text,client,nonce}});
+      let form;
+      if(files.length){form=new FormData();form.append('text',text);form.append('nonce',nonce);
+        if(client)form.append('client',String(client));files.forEach(f=>form.append('files',f));}
+      await api(apiRoom(id,'messages'),{method:'POST',body:{text,client,nonce},form});
       retryKeys.delete(id);
-      if(active===id && field.value.trim()===text && (selectedCard?.id || null)===client){field.value='';selectedCard=null;drawCard();drafts.delete(id);}
-      else if(active!==id && drafts.get(id)?.text.trim()===text)drafts.delete(id);
+      if(active===id && field.value.trim()===text && (selectedCard?.id || null)===client && selectedFiles.length===files.length && files.every((f,i)=>f===selectedFiles[i])){field.value='';selectedCard=null;selectedFiles=[];drawCard();drafts.delete(id);}
+      else if(active!==id){
+        const draft=drafts.get(id);
+        if(draft?.text.trim()===text && (draft.card?.id || null)===client && draft.files.length===files.length && files.every((f,i)=>draft.files[i]===f))drafts.delete(id);
+      }
       $('[data-suggest]').hidden=true;await sync();
       if(active===id){$('[data-thread]').scrollTop=$('[data-thread]').scrollHeight;field.focus();}
     }catch(err){setStatus(err.message);}finally{sending=false;$('[data-send]').disabled=false;}
@@ -208,12 +264,14 @@ const WorkChat = (() => {
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.room)return selectRoom(+b.dataset.room);
     if(b.hasAttribute('data-new-chat'))return picker('new');
+    if(b.hasAttribute('data-pick-files'))return $('[data-files]').click();
+    if(b.hasAttribute('data-remove-file')){selectedFiles=selectedFiles.filter((_,i)=>i!==Number(b.dataset.removeFile));drawCard();return;}
     if(b.hasAttribute('data-attach'))return picker('card');
     if(b.hasAttribute('data-add-members'))return picker('members');
-    if(b.hasAttribute('data-back')){mobileList=true;header();return;}
+    if(b.hasAttribute('data-back')){mobileList=true;history.replaceState(null,'',location.pathname+location.search);header();return;}
     if(b.hasAttribute('data-unattach')){selectedCard=null;drawCard();return;}
     if(b.hasAttribute('data-earlier'))return earlier();
-    if(b.dataset.clientLink){showTab('clients');return openClient(+b.dataset.clientLink);}
+    if(b.dataset.clientLink){location.href='../manage/#client-'+Number(b.dataset.clientLink);return;}
     const msg=messages.find(m=>m.id===Number(b.closest('[data-msg]')?.dataset.msg));
     if(!msg)return;
     const roomId=active;
@@ -232,14 +290,30 @@ const WorkChat = (() => {
   async function open(){
     directory=await api('chat/directory');
     if(!section.querySelector('.chat-shell')){
-      section.innerHTML=`<h2>Мессенджер</h2><div class="chat-shell"><aside class="chat-sidebar"><div class="chat-side-title"><h3>Чаты</h3><button type="button" data-new-chat aria-label="Новый чат" title="Новый чат">${icon('plus')}</button></div>
+      section.innerHTML=`<div class="chat-shell"><aside class="chat-sidebar"><div class="chat-side-title"><h3>Чаты</h3><button type="button" data-new-chat aria-label="Новый чат" title="Новый чат">${icon('plus')}</button></div>
         <label class="chat-search">${icon('search')}<input type="search" data-search-rooms placeholder="Поиск чатов" aria-label="Поиск чатов"></label><div data-rooms></div></aside>
         <div class="chat-empty" data-chat-empty>${icon('chat')}<h3>Выберите чат</h3><button type="button" class="secondary small" data-new-chat>Начать переписку</button></div>
-        <div class="chat-discussion" data-discussion hidden><div class="chat-head"><button type="button" data-back aria-label="К списку чатов">${icon('back')}</button><div><h3 data-heading></h3><small data-subtitle></small></div><button type="button" data-add-members class="secondary small">+ Участники</button></div>
-        <div class="chat-thread" data-thread aria-label="История сообщений"></div><form class="chat-compose"><div data-chip hidden></div>
-        <div class="chat-input"><button type="button" data-attach title="Приложить карточку клиента" aria-label="Приложить карточку клиента">${icon('clip')}</button><textarea rows="2" data-compose maxlength="8000" aria-label="Сообщение" placeholder="Сообщение · @ или + для упоминания"></textarea>
+        <div class="chat-discussion" data-discussion hidden><div class="chat-head"><button type="button" data-back aria-label="К списку чатов">${icon('back')}</button><span data-room-face></span><div><h3 data-heading></h3><small data-subtitle></small></div><button type="button" data-add-members class="secondary small">+ Участники</button></div>
+        <div class="chat-thread" data-thread aria-label="История сообщений"></div><form class="chat-compose"><div data-chip hidden></div><div class="chat-file-chips" data-file-chips></div><input data-files type="file" multiple hidden>
+        <div class="chat-input"><button type="button" data-pick-files aria-label="Прикрепить файлы" title="Фото, видео и документы">${icon('clip')}</button><button type="button" data-attach title="Приложить карточку клиента" aria-label="Приложить карточку клиента">${icon('users')}</button><textarea rows="2" data-compose maxlength="8000" aria-label="Сообщение" placeholder="Сообщение · @ или + для упоминания"></textarea>
         <button type="submit" data-send title="Отправить" aria-label="Отправить">${icon('send')}</button></div><div data-suggest hidden></div></form></div></div><p role="status" data-chat-status></p>`;
       section.onclick=e=>handleClick(e).catch(err=>setStatus(err.message));
+      const input=$('[data-files]');
+      input.accept=directory.extensions.map(e=>'.'+e).join(',');
+      input.onchange=()=>{
+        const files=[...input.files];input.value='';
+        if(!files.length)return;
+        const all=selectedFiles.concat(files);
+        if(all.length>directory.max_files || all.reduce((n,f)=>n+f.size,0)>directory.max_mb*1048576){
+          setStatus('До '+directory.max_files+' файлов и '+directory.max_mb+' МБ в одном сообщении.');return;}
+        if(files.some(f=>!f.size || !directory.extensions.includes(f.name.split('.').pop().toLowerCase()))){
+          setStatus('Проверьте формат вложения. Пустой файл прикрепить нельзя.');return;}
+        files.forEach(f=>fileIds.set(f,messageNonce()));selectedFiles=all;setStatus('');drawCard();
+      };
+      window.addEventListener('hashchange',()=>{const id=requestedRoom();if(!id)return;
+        if(id===active){mobileList=false;header();return;}
+        api('chat/rooms').then(list=>{if(id!==requestedRoom())return;rooms=list;if(list.some(r=>r.id===id))return selectRoom(id);setStatus('Чат недоступен.');}).catch(e=>setStatus(e.message));
+      });
       $('[data-search-rooms]').oninput=drawRooms;
       $('[data-compose]').oninput=mentionChoices;
       $('[data-compose]').onkeydown=e=>{

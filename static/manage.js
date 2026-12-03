@@ -214,8 +214,9 @@ function bindForm(id, path, done, transform = d => d) {
     if (me.role !== 'superadmin') document.querySelector('#userForm option[value=admin]').remove();
     setupCrm(me);
     setupCrmWorkspace(me);
+    StaffHub.start(me);
     if (me.role !== 'employee') setupEmployees();
-    const sections = {messenger: WorkChat.open, overview: loadCrmOverview, courses: loadCourses, clients: loadClients, finance: loadFinance,
+    const sections = {overview: loadCrmOverview, courses: loadCourses, clients: loadClients, finance: loadFinance,
                       enroll: loadEnrollments, staff: loadEmployees, users: loadUsers, groups: loadGroups, audit: loadAudit};
     setupTabs(safe(async tab => {
       document.querySelector('.crm-nav [aria-current]')?.removeAttribute('aria-current');
@@ -230,6 +231,8 @@ function bindForm(id, path, done, transform = d => d) {
     bindForm('groupForm', 'admin/groups', async () => { toast('Группа создана'); await loadGroups(); });
     if (!firstTab) return;
     await safe(sections[firstTab])();
-    await enableCabinetTour(me);
+    const clientMatch = location.hash.match(/^#client-(\d+)$/);
+    if (clientMatch && crmCan('clients')) { showTab('clients'); await openClient(Number(clientMatch[1])); }
+    else await enableCabinetTour(me);
   } catch (e) { toast(e.message, true); }
 })();

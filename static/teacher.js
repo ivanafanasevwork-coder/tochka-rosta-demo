@@ -202,9 +202,9 @@ async function loadQuizJournal() {
 (async () => {
   try {
     const me = await requireRole('teacher');
+    StaffHub.start(me);
     journalQuiz.onchange = loadJournalRows;
     setupTabs(safe(async tab => {
-      if (tab === 'messenger') await WorkChat.open();
       if (tab === 'quizzes') await loadTeacherQuizzes();
       if (tab === 'quizResults') await loadQuizJournal();
       if (tab === 'review') await loadQueue();

@@ -61,6 +61,7 @@ function setupTabs(onSwitch) {
 }
 
 function showTab(id) {
+  if (id === 'messenger') { document.querySelector('[data-messenger-link]')?.click(); return; }
   document.querySelector(`nav button[data-tab="${id}"]`)?.click();
 }
 

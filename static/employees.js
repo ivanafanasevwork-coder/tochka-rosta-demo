@@ -23,7 +23,7 @@ function configureStaffAccess() {
     if (button.hidden) button.onclick = null;
     document.getElementById(tab).classList.toggle('crm-readonly', !crmCan(tab, true));
   });
-  document.querySelectorAll('.nav-group').forEach(group => { group.hidden = !group.querySelector('button:not([hidden])'); });
+  document.querySelectorAll('.nav-group').forEach(group => { group.hidden = !group.querySelector('button:not([hidden]), [data-messenger-link]'); });
   document.getElementById('crmSearch').hidden = !crmCan('clients');
   document.getElementById('crmAddClient').hidden = !crmCan('clients', true);
   document.querySelector('[data-open-tab="clients"]').hidden = !crmCan('clients');
@@ -35,7 +35,7 @@ function configureStaffAccess() {
     else button.removeAttribute('aria-current');
     document.getElementById(button.dataset.tab).classList.toggle('active', current);
   });
-  if (!first) toast('Разделы пока не назначены. Обратитесь к администратору.');
+  document.getElementById('staffHome').hidden = !!first;
   return first?.dataset.tab;
 }
 

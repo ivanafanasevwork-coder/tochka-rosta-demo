@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Демо · Мой профиль — «Точка Роста»</title>
+  <script src="../static/theme.js?v=12a0f71ed60c"></script>
+  <link rel="stylesheet" href="../static/style.css?v=6385565693f6"><link rel="stylesheet" href="../static/glass.css?v=1825e19661f5">
+  <link rel="stylesheet" href="../static/appearance.css?v=a105ff9ffd90"><link rel="stylesheet" href="../static/studio-chat.css?v=ed7614a9149a">
+  <link rel="stylesheet" href="../static/staff-hub.css?v=db20120d1a65"><script defer src="../static/appearance.js?v=92167d104bca"></script>
+  <link rel="stylesheet" href="../static/demo.css?v=737cd38361d1">
+</head>
+<body class="profile-page">
+  <header class="hub-bar">
+    <a class="hub-brand" data-cabinet href="../manage/" title="В кабинет"><img src="../static/logo.png" alt="Точка Роста"></a>
+    <a class="hub-back" data-cabinet href="../manage/">← В кабинет</a>
+    <a class="hub-cross" data-messenger-link href="../messenger/">Мессенджер <span data-unread-count class="hub-count" hidden></span></a>
+    <div class="hub-controls"><button type="button" class="hub-style" data-open-appearance aria-label="Внешний вид" title="Внешний вид">◐</button><a class="hub-person" href="../profile/" title="Мой профиль"><span class="hub-avatar" data-own-avatar></span><span id="userName"></span></a><button class="secondary small" id="logout">Выйти</button></div>
+  </header>
+  <main class="profile-main"><h1>Мой профиль</h1>
+    <section class="profile-sheet" aria-labelledby="profileName">
+      <div class="profile-heading"><span class="profile-photo hub-avatar" data-own-avatar aria-hidden="true"></span>
+      <div><h2 id="profileName"></h2><p data-profile-role></p></div></div>
+      <div class="profile-actions"><button type="button" data-pick-photo>Загрузить фото</button><button class="secondary" type="button" data-remove-photo hidden>Удалить фото</button>
+      <input type="file" data-photo-file accept="image/jpeg,image/png,image/webp" hidden></div>
+      <p class="profile-hint">JPG, PNG или WebP, до 10 МБ. Фото увидят коллеги в мессенджере.</p>
+      <dl data-profile-fields></dl><p class="profile-status" role="status" aria-live="polite"></p>
+    </section></main>
+  <script src="../static/demo-api.js?v=bb6fc349561b"></script>
+  <script src="../static/api.js?v=253219473ac0"></script><script src="../static/staff-hub.js?v=4c92be45f467"></script>
+  <script src="../static/staff-page.js?v=02665dccde67"></script>
+</body></html>

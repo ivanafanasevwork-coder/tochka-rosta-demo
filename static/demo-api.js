@@ -76,7 +76,7 @@
   const get = (table, id) => db[table].find(x => x.id === Number(id)) || null;
   const where = (table, fn) => db[table].filter(fn);
 
-  window.tochkaDemoReset = () => { localStorage.removeItem(DB_KEY); localStorage.removeItem(SESSION_KEY); location.href = BASE; };
+  window.tochkaDemoReset = async () => { await mediaStore('readwrite',s=>s.clear()).catch(()=>{}); localStorage.removeItem(DB_KEY); localStorage.removeItem(SESSION_KEY); location.href = BASE; };
 
   // ---------- ошибки как у сервера ----------
   function httpError(status, data) { const e = new Error('http'); e.status = status; e.data = data; return e; }
@@ -91,7 +91,7 @@
   const person = id => { const u = get('users', id); return u ? { id: u.id, name: fullName(u) } : null; };
   const assignedStaffRole = u => (db.staffRoles || []).find(r => r.id === u.staff_role_id);
   const effectiveGrants = u => u.staff_role_id ? (assignedStaffRole(u)?.crm_access || {}) : (u.crm_access || {});
-  const userJson = u => ({ id: u.id, username: u.username, full_name: fullName(u), short_name: shortName(u), first_name: u.first_name,
+  const userJson = u => ({ id: u.id, username: u.username, avatar:u.avatar || '', full_name: fullName(u), short_name: shortName(u), first_name: u.first_name,
     last_name: u.last_name, role: u.role, role_label: ROLE[u.role], is_active: u.is_active, email: u.email, phone: u.phone, last_login: u.last_login, ...(u.role === 'employee' ? {crm_access:effectiveGrants(u), job_title:u.job_title || '',
       staff_role_id:u.staff_role_id || null, staff_role_name:assignedStaffRole(u)?.name || ''} : {}) });
   const effectiveTeacher = e => e.teacher || (e.group ? (get('groups', e.group) || {}).teacher || null : null);
@@ -1625,7 +1625,7 @@
   });
 
   const workStaff = u => u && u.is_active && ['employee','teacher','admin','superadmin'].includes(u.role);
-  const workPerson = u => ({id:u.id,name:fullName(u),username:u.username,role:u.job_title || ROLE[u.role],active:workStaff(u)});
+  const workPerson = u => ({id:u.id,name:fullName(u),username:u.username,avatar:u.avatar || '',role:u.job_title || ROLE[u.role],active:workStaff(u)});
   const canShare = u => isManager(u) || (u.role==='employee' && Boolean(effectiveGrants(u).clients));
   function needStaff(me) {
     if(!workStaff(me))throw denied();
@@ -1646,9 +1646,71 @@
     const cl=msg.client && get('clients',msg.client);
     return {id:msg.id,sender:msg.sender,name:fullName(get('users',msg.sender)),mine:me.id===msg.sender,text:msg.text,deleted:msg.deleted,at:msg.at,
       client:!cl?null:canShare(me)?{id:cl.id,name:clName(cl)}:{restricted:true},
+      files:(msg.files || []).map(({id,name,size,kind})=>({id,name,size,kind})),
       reactions:Object.entries(msg.reactions).filter(([,ids])=>ids.length).map(([emoji,ids])=>({emoji,count:ids.length,mine:ids.includes(me.id)}))};
   }
-  route('GET','chat/directory',me=>{needStaff(me);return {me:me.id,can_share:canShare(me),people:db.users.filter(workStaff).map(workPerson)};});
+  const chatExt = 'jpg jpeg png webp heic gif mp4 mov webm m4v pdf doc docx odt rtf txt xls xlsx ods csv ppt pptx odp'.split(' ');
+  const previewTypes={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',
+    mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',webm:'video/webm'};
+  const mediaDatabase='tochka-work-files:'+DB_KEY;
+  let mediaConnection;
+  async function mediaStore(mode,run){
+    if(!mediaConnection)mediaConnection=new Promise((ok,fail)=>{
+      const req=indexedDB.open(mediaDatabase,1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('blobs');
+      req.onsuccess=()=>{req.result.onversionchange=()=>{req.result.close();mediaConnection=null;};ok(req.result);};
+      req.onerror=()=>fail(req.error);
+    }).catch(err=>{mediaConnection=null;throw err;});
+    const connection=await mediaConnection;
+    return new Promise((ok,fail)=>{
+      const tx=connection.transaction('blobs',mode),res=run(tx.objectStore('blobs'));
+      tx.oncomplete=()=>ok(res?.result);tx.onabort=()=>fail(tx.error);tx.onerror=()=>fail(tx.error);
+    });
+  }
+  async function storeMedia(changes,entries){
+    try{await mediaStore('readwrite',store=>{for(const [key,blob] of entries)store.put(blob,key);});}
+    catch{throw bad('Браузер не смог сохранить файл. Проверьте свободное место.');}
+    changes.rollback.push(...entries.map(([key])=>key));
+  }
+  async function discardMedia(keys){
+    if(keys.length)await mediaStore('readwrite',store=>{for(const key of keys)store.delete(key);});
+  }
+  function demoProfile(u){return {...workPerson(u),email:u.email || '',phone:u.phone || ''};}
+  route('GET','chat/profile',me=>{needStaff(me);return demoProfile(me);});
+  route('POST','chat/profile',async(me,d,q,id,form,changes)=>{
+    needStaff(me);const file=form?.get('photo');
+    if(!(file instanceof Blob) || file.size>10*1024**2 || !['image/jpeg','image/webp','image/png'].includes(file.type))throw bad('Выберите фото JPG, PNG или WebP до 10 МБ.');
+    const old=me.avatar, token=messageToken();
+    await storeMedia(changes,[['avatar/'+token,file]]);
+    me.avatar=token;if(old)changes.commit.push('avatar/'+old);
+    return demoProfile(me);
+  });
+  function messageToken(){return [...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,'0')).join('');}
+  route('DELETE','chat/profile',(me,d,q,id,form,changes)=>{
+    needStaff(me);if(me.avatar)changes.commit.push('avatar/'+me.avatar);me.avatar='';return demoProfile(me);
+  });
+  async function readMedia(key){const blob=await mediaStore('readonly',s=>s.get(key));if(!blob)throw notFound();return blob;}
+  route('GET','chat/avatars/:id',(me,d,q,id)=>{needStaff(me);const u=get('users',id);if(!workStaff(u)||!u.avatar)throw notFound();return readMedia('avatar/'+u.avatar);});
+  route('GET','chat/files/:id',(me,d,q,id)=>{
+    needStaff(me);const msg=db.chatMessages.find(m=>!m.deleted && m.files?.some(f=>f.id===+id));if(!msg)throw notFound();
+    roomMember(me,msg.chat);return readMedia(msg.files.find(f=>f.id===+id).storageKey);
+  });
+  const tagsUser=(text,username)=>(text.match(/(?:^|\s)[@+][\p{L}\p{N}_.@+-]+/gu)||[])
+    .some(t=>t.trim().slice(1).replace(/\.$/,'').toLowerCase()===username.toLowerCase());
+  route('GET','chat/notifications',me=>{
+    needStaff(me);const items=[];
+    for(const r of db.chats.filter(r=>r.members.includes(me.id))){
+      const unseen=where('chatMessages',m=>m.chat===r.id && m.id>(r.read[me.id]||0) && !m.deleted && m.sender!==me.id);
+      if(!unseen.length)continue;
+      const m=unseen.at(-1),u=get('users',m.sender);
+      items.push({room:r.id,title:r.group?r.title:fullName(u),sender:shortName(u),latest:m.id,at:m.at,unread:unseen.length,
+        mentions:unseen.filter(m=>tagsUser(m.text,me.username)).length});
+    }
+    items.sort((a,b)=>b.latest-a.latest);
+    return {items,unread:items.reduce((n,i)=>n+i.unread,0),mentions:items.reduce((n,i)=>n+i.mentions,0)};
+  });
+
+  route('GET','chat/directory',me=>{needStaff(me);return {me:me.id,can_share:canShare(me),max_files:10,max_mb:200,extensions:chatExt,people:db.users.filter(workStaff).map(workPerson)};});
   route('GET','chat/rooms',me=>{
     needStaff(me);
     return db.chats.filter(r=>r.members.includes(me.id)).map(r=>{
@@ -1674,14 +1736,26 @@
     const rows=where('chatMessages',m=>m.chat===r.id && (!before || m.id<before));
     return {messages:rows.slice(-50).map(m=>visibleMessage(m,me)),older:rows.length>50};
   });
-  route('POST','chat/rooms/:id/messages',(me,d,q,id)=>{
+  route('POST','chat/rooms/:id/messages',async(me,d,q,id,form,changes)=>{
+    if(form)d=Object.fromEntries(form);
+    const files=form?.getAll('files') || [];
     const r=roomMember(me,id),text=line(d.text,8000),client=d.client?Number(d.client):null;
     if(!r.group && !workStaff(get('users',r.members.find(i=>i!==me.id))))throw bad('Учётная запись собеседника отключена.');
     if(client){if(!canShare(me))throw denied();getClient(client);}
-    if(!text && !client)throw bad('Введите сообщение или приложите карточку клиента.');
+    if(!text && !client && !files.length)throw bad('Введите сообщение, приложите файл или карточку клиента.');
     if(!/^[a-f0-9-]{36}$/i.test(d.nonce))throw bad('Некорректный идентификатор сообщения.');
-    const msg=db.chatMessages.find(m=>m.chat===r.id && m.sender===me.id && m.nonce===d.nonce) ||
-      insert('chatMessages',{chat:r.id,sender:me.id,nonce:d.nonce,text,client,at:iso(now()),reactions:{},deleted:false});
+    const existing=db.chatMessages.find(m=>m.chat===r.id && m.sender===me.id && m.nonce===d.nonce);
+    if(existing)return visibleMessage(existing,me);
+    if(files.length>10 || files.some(f=>!(f instanceof File) || !f.size || !chatExt.includes(f.name.split('.').pop().toLowerCase())) ||
+       files.reduce((n,f)=>n+f.size,0)>200*1024**2)throw bad('Проверьте формат, число и размер вложений.');
+    const records=files.map(f=>{
+      const ext=f.name.split('.').pop().toLowerCase(),type=previewTypes[ext] || 'application/octet-stream';
+      db.seq.chatFile=(db.seq.chatFile || 0)+1;
+      return {id:db.seq.chatFile,storageKey:'files/'+messageToken(),name:f.name,size:f.size,type,
+        kind:previewTypes[ext]?type.split('/')[0]:'document'};
+    });
+    if(files.length)await storeMedia(changes,records.map((v,i)=>[v.storageKey,files[i].slice(0,files[i].size,v.type)]));
+    const msg=insert('chatMessages',{chat:r.id,sender:me.id,nonce:d.nonce,text,client,files:records,at:iso(now()),reactions:{},deleted:false});
     return [201,visibleMessage(msg,me)];
   });
   route('POST','chat/rooms/:id/read',(me,d,q,id)=>{
@@ -1689,9 +1763,10 @@
     r.read[me.id]=Math.max(r.read[me.id]||0,msg.id);return {ok:true};
   });
   function ownRoomMessage(me,id){needStaff(me);const m=get('chatMessages',id);if(!m)throw notFound();roomMember(me,m.chat);return m;}
-  route('DELETE','chat/messages/:id',(me,d,q,id)=>{
+  route('DELETE','chat/messages/:id',(me,d,q,id,form,changes)=>{
     const m=ownRoomMessage(me,id);if(m.sender!==me.id)throw denied();
-    Object.assign(m,{deleted:true,text:'',client:null,reactions:{}});return {ok:true};
+    changes.commit.push(...(m.files||[]).map(f=>f.storageKey));
+    Object.assign(m,{deleted:true,text:'',client:null,files:[],reactions:{}});return {ok:true};
   });
   route('PATCH','chat/messages/:id',(me,d,q,id)=>{
     const m=ownRoomMessage(me,id);if(m.deleted || !['👍','❤️','🔥','🎉','✅','👀'].includes(d.emoji))throw bad('Реакция недоступна.');
@@ -1717,13 +1792,16 @@
     if (!me && !PUBLIC.includes(path)) throw httpError(401, { detail: 'Не выполнен вход' });
     const id = (path.match(r.re) || [])[1];
     let res;
+    const changes={commit:[],rollback:[]};
     try {
-      res = await r.fn(me, body || {}, query, id, form);
+      res = await r.fn(me, body || {}, query, id, form, changes);
       if (method !== 'GET' || JSON.stringify(db) !== stored) save();
     } catch (err) {
+      await discardMedia(changes.rollback).catch(()=>{});
       if (stored) { db=JSON.parse(stored); savedSnapshot=stored; }
       throw err;
     }
+    await discardMedia(changes.commit).catch(()=>{});
     return Array.isArray(res) && typeof res[0] === 'number' ? res : [200, res];
   }
 
@@ -1747,6 +1825,7 @@
       else { console.error(e); status = 500; data = { detail: 'Ошибка демо-версии: ' + e.message }; }
     }
     await new Promise(r => setTimeout(r, 60)); // как будто сходили на сервер
+    if(data instanceof Blob)return new Response(data,{status,headers:{'Content-Type':data.type}});
     return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
   };
 

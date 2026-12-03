@@ -3,11 +3,12 @@
   const key = 'tochka-rosta.appearance.v1';
   const system = window.matchMedia('(prefers-color-scheme: dark)');
   const root = document.documentElement;
-  const defaults = {theme:'system', glass:false, accent:'brand', wallpaper:'default', veil:50, transparency:55};
+  const defaults = {style:'platform', theme:'system', glass:false, accent:'brand', wallpaper:'default', veil:50, transparency:55};
   const percent = (value, fallback) => Number.isFinite(value) ? Math.min(100, Math.max(0, Math.round(value))) : fallback;
   function normalize(raw) {
     const v = raw || {};
     return {
+      style:v.style === 'school' ? 'school' : 'platform',
       theme:['light','dark','system'].includes(v.theme) ? v.theme : defaults.theme,
       glass:v.glass === true,
       accent:/^#[0-9a-f]{6}$/i.test(v.accent) ? v.accent.toLowerCase() : defaults.accent,
@@ -36,6 +37,7 @@
   }
   function apply() {
     const dark = state.theme === 'system' ? system.matches : state.theme === 'dark';
+    root.dataset.design = state.style;
     root.dataset.theme = dark ? 'dark' : 'light';
     root.toggleAttribute('data-glass', state.glass);
     root.dataset.wallpaper = state.wallpaper.startsWith('photo-') ? 'custom' : state.wallpaper;
