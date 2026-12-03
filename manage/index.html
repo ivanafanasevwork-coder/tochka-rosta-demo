@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Демо · Администрирование — «Точка Роста»</title>
+  <link rel="stylesheet" href="../static/style.css">
+  <link rel="stylesheet" href="../static/demo.css">
+</head>
+<body>
+  <header>
+    <div class="logo"><img src="../static/logo.png" alt="Учебный центр «Точка Роста»"><span class="logo-tag">Администратор</span></div>
+    <div class="user"><span id="userName"></span><button class="secondary" id="logout">Выйти</button></div>
+  </header>
+
+  <nav>
+    <button data-tab="courses" class="active">Курсы</button>
+    <button data-tab="enroll">Зачисление</button>
+    <button data-tab="users">Пользователи</button>
+    <button data-tab="groups">Группы</button>
+    <button data-tab="audit">Журнал действий</button>
+  </nav>
+
+  <main>
+    <!-- Курсы и конструктор -->
+    <section class="tab active" id="courses">
+      <div id="courseList">
+        <h2>Новый курс</h2>
+        <form class="card form-grid" id="courseForm">
+          <label>Название <input name="title" required placeholder="Сварщик ручной дуговой сварки"></label>
+          <label>Направление <input name="direction" placeholder="Сварочное производство"></label>
+          <label class="wide">Описание <textarea name="description"></textarea></label>
+          <label>Как открываются уроки
+            <select name="access_mode">
+              <option value="all">Все уроки сразу</option>
+              <option value="sequential">Последовательно, после прохождения предыдущего</option>
+              <option value="schedule">По расписанию</option>
+            </select>
+          </label>
+          <div class="wide"><button type="submit">Создать курс</button></div>
+        </form>
+        <h2>Все курсы</h2>
+        <div id="coursesBox"></div>
+      </div>
+      <div id="builder" hidden></div>
+    </section>
+
+    <!-- Зачисление -->
+    <section class="tab" id="enroll">
+      <h2>Зачислить ученика</h2>
+      <form class="card form-grid" id="enrollForm">
+        <label>Ученик <select name="student" required class="sel-student"></select></label>
+        <label>Курс <select name="course" required class="sel-course"></select></label>
+        <label>Преподаватель <select name="teacher" class="sel-teacher"></select></label>
+        <label>Группа <select name="group" class="sel-group"></select></label>
+        <label>Срок доступа, дней <input name="days" type="number" min="0" value="90"></label>
+        <div class="wide"><button type="submit">Зачислить и открыть доступ</button></div>
+      </form>
+      <h2>Зачисления</h2>
+      <div id="enrollBox"></div>
+    </section>
+
+    <!-- Пользователи -->
+    <section class="tab" id="users">
+      <h2>Новый пользователь</h2>
+      <form class="card form-grid" id="userForm">
+        <label>Имя <input name="first_name" required></label>
+        <label>Фамилия <input name="last_name"></label>
+        <label>Логин <input name="username" required autocomplete="off"></label>
+        <label>Пароль (не короче 8 символов) <input name="password" required autocomplete="new-password"></label>
+        <label>Роль
+          <select name="role">
+            <option value="student">Ученик</option>
+            <option value="teacher">Преподаватель</option>
+            <option value="parent">Родитель</option>
+            <option value="admin">Администратор</option>
+          </select>
+        </label>
+        <label>Телефон <input name="phone"></label>
+        <div class="wide"><button type="submit">Создать</button></div>
+      </form>
+      <h2>Привязать ребёнка к родителю</h2>
+      <form class="card form-grid" id="guardForm">
+        <label>Родитель <select name="parent" required class="sel-parent"></select></label>
+        <label>Ребёнок (ученик) <select name="child" required class="sel-student"></select></label>
+        <label class="wide" style="flex-direction:row;align-items:center;gap:8px">
+          <input type="checkbox" name="consent" value="1" style="width:auto"> Получено согласие законного представителя</label>
+        <div class="wide"><button type="submit">Привязать</button></div>
+      </form>
+      <h2>Все пользователи</h2>
+      <div id="usersBox"></div>
+    </section>
+
+    <!-- Группы -->
+    <section class="tab" id="groups">
+      <h2>Новая группа</h2>
+      <form class="card form-grid" id="groupForm">
+        <label>Название <input name="name" required placeholder="СВ-2"></label>
+        <label>Преподаватель группы <select name="teacher" class="sel-teacher"></select></label>
+        <div class="wide"><button type="submit">Создать группу</button></div>
+      </form>
+      <h2>Группы</h2>
+      <div id="groupsBox"></div>
+    </section>
+
+    <section class="tab" id="audit">
+      <h2>Журнал действий сотрудников</h2>
+      <div id="auditBox"></div>
+    </section>
+  </main>
+
+  <script src="../static/demo-api.js"></script>
+  <script src="../static/api.js"></script>
+  <script src="../static/manage.js"></script>
+</body>
+</html>
