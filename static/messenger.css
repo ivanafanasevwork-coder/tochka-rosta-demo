@@ -132,3 +132,7 @@
  .chat-bubble {max-width:86%;}
  .chat-compose {padding:7px;}
 }
+.msg-navigation .nav-group {display:grid;gap:3px;}
+.msg-navigation .nav-group + .nav-group {margin-top:14px;}
+.msg-navigation .nav-group:not(:has(a:not([hidden]))) {display:none;}
+@media(min-width:701px) and (max-width:1080px){.msg-navigation .nav-caption {display:none;}}

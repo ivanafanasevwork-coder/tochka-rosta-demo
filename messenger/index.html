@@ -7,7 +7,8 @@
   <link rel="stylesheet" href="../static/style.css?v=6385565693f6"><link rel="stylesheet" href="../static/manage.css?v=36eac1dea7bb"><link rel="stylesheet" href="../static/glass.css?v=1825e19661f5">
   <link rel="stylesheet" href="../static/appearance.css?v=6ab80884e27e"><link rel="stylesheet" href="../static/studio-chat.css?v=ed7614a9149a">
   <link rel="stylesheet" href="../static/staff-hub.css?v=db20120d1a65"><script defer src="../static/appearance.js?v=7ca99c187bd4"></script>
-  <link rel="stylesheet" href="../static/messenger.css?v=213d0391247f">
+  <link rel="stylesheet" href="../static/messenger.css?v=efcec4e729ad">
+  <link rel="stylesheet" href="../static/crm-classic.css?v=963c6986ccb9">
   <link rel="stylesheet" href="../static/demo.css?v=737cd38361d1">
 </head>
 <body class="staff-messenger">
@@ -36,7 +37,30 @@
   <div class="msg-frame">
     <aside class="msg-rail" id="msgRail" aria-label="Кабинет">
       <a class="msg-brand" data-cabinet href="../manage/" title="Главная кабинета"><img src="../static/logo.png" alt="Точка Роста"></a>
-      <nav class="msg-navigation" aria-label="Разделы кабинета"><a href="../manage/?tab=overview" data-section="overview" data-cabinet-role="manage" title="Сводка" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-overview"/></svg><span>Сводка</span></a><a href="../messenger/" aria-current="page" data-messenger-link title="Мессенджер"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-chat"/></svg><span>Мессенджер</span><i class="hub-count" data-unread-count hidden></i></a><a href="../manage/?tab=clients" data-section="clients" data-cabinet-role="manage" title="Клиенты" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-clients"/></svg><span>Клиенты</span></a><a href="../manage/?tab=finance" data-section="finance" data-cabinet-role="manage" title="Оплаты" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-finance"/></svg><span>Оплаты</span></a><a href="../manage/?tab=courses" data-section="courses" data-cabinet-role="manage" title="Курсы" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-courses"/></svg><span>Курсы</span></a><a href="../manage/?tab=groups" data-section="groups" data-cabinet-role="manage" title="Группы" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-groups"/></svg><span>Группы</span></a><a href="../manage/?tab=enroll" data-section="enroll" data-cabinet-role="manage" title="Зачисление" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-enroll"/></svg><span>Зачисление</span></a><a href="../manage/?tab=staff" data-section="staff" data-cabinet-role="manage" title="Сотрудники" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-users"/></svg><span>Сотрудники</span></a><a href="../manage/?tab=users" data-section="users" data-cabinet-role="manage" title="Пользователи" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-users"/></svg><span>Пользователи</span></a><a href="../manage/?tab=audit" data-section="audit" data-cabinet-role="manage" title="Журнал действий" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-audit"/></svg><span>Журнал действий</span></a><a href="../teacher/?tab=review" data-section="review" data-cabinet-role="teacher" title="Проверка работ" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-overview"/></svg><span>Проверка работ</span></a><a href="../teacher/?tab=students" data-section="students" data-cabinet-role="teacher" title="Мои ученики" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-clients"/></svg><span>Мои ученики</span></a><a href="../teacher/?tab=quizzes" data-section="quizzes" data-cabinet-role="teacher" title="Тесты" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-courses"/></svg><span>Тесты</span></a><a href="../teacher/?tab=quizResults" data-section="quizResults" data-cabinet-role="teacher" title="Журнал тестов" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-audit"/></svg><span>Журнал тестов</span></a></nav>
+      <nav class="msg-navigation" aria-label="Разделы кабинета">
+        <div class="nav-group"><span class="nav-caption">Рабочее пространство</span>
+          <a href="../manage/?tab=overview" data-section="overview" data-cabinet-role="manage" title="Сводка" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-overview"/></svg><span>Сводка</span></a>
+          <a href="../manage/?tab=clients" data-section="clients" data-cabinet-role="manage" title="Клиенты" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-clients"/></svg><span>Клиенты</span></a>
+          <a href="../manage/?tab=finance" data-section="finance" data-cabinet-role="manage" title="Оплаты" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-finance"/></svg><span>Оплаты</span></a>
+        </div>
+        <div class="nav-group"><span class="nav-caption">Обучение</span>
+          <a href="../manage/?tab=courses" data-section="courses" data-cabinet-role="manage" title="Курсы" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-courses"/></svg><span>Курсы</span></a>
+          <a href="../manage/?tab=groups" data-section="groups" data-cabinet-role="manage" title="Группы" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-groups"/></svg><span>Группы</span></a>
+          <a href="../manage/?tab=enroll" data-section="enroll" data-cabinet-role="manage" title="Зачисление" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-enroll"/></svg><span>Зачисление</span></a>
+        </div>
+        <div class="nav-group"><span class="nav-caption">Управление</span>
+          <a href="../manage/?tab=staff" data-section="staff" data-cabinet-role="manage" title="Сотрудники" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-users"/></svg><span>Сотрудники</span></a>
+          <a href="../manage/?tab=users" data-section="users" data-cabinet-role="manage" title="Пользователи" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-users"/></svg><span>Пользователи</span></a>
+          <a href="../messenger/" aria-current="page" data-messenger-link title="Мессенджер"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-chat"/></svg><span>Мессенджер</span><i class="hub-count" data-unread-count hidden></i></a>
+          <a href="../manage/?tab=audit" data-section="audit" data-cabinet-role="manage" title="Журнал действий" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-audit"/></svg><span>Журнал действий</span></a>
+        </div>
+        <div class="nav-group"><span class="nav-caption">Преподавание</span>
+          <a href="../teacher/?tab=review" data-section="review" data-cabinet-role="teacher" title="Проверка работ" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-overview"/></svg><span>Проверка работ</span></a>
+          <a href="../teacher/?tab=students" data-section="students" data-cabinet-role="teacher" title="Мои ученики" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-clients"/></svg><span>Мои ученики</span></a>
+          <a href="../teacher/?tab=quizzes" data-section="quizzes" data-cabinet-role="teacher" title="Тесты" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-courses"/></svg><span>Тесты</span></a>
+          <a href="../teacher/?tab=quizResults" data-section="quizResults" data-cabinet-role="teacher" title="Журнал тестов" hidden><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-audit"/></svg><span>Журнал тестов</span></a>
+        </div>
+      </nav>
       <div class="msg-rail-footer"><a href="../profile/" title="Мой профиль"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-users"/></svg><span>Мой профиль</span></a>
       <button type="button" data-open-appearance title="Внешний вид"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-style"/></svg><span>Внешний вид</span></button></div>
     </aside>
@@ -55,5 +79,5 @@
   </div>
   <script src="../static/demo-api.js?v=f87f45510d82"></script>
   <script src="../static/api.js?v=ba231610d1a0"></script><script src="../static/staff-hub.js?v=4c92be45f467"></script>
-  <script src="../static/workspace.js?v=7dcb584e6d3d"></script><script src="../static/staff-chat.js?v=0f1cbfd8260c"></script><script src="../static/staff-page.js?v=ebd6f8a8ce77"></script>
+  <script src="../static/workspace.js?v=7dcb584e6d3d"></script><script src="../static/staff-chat.js?v=0f1cbfd8260c"></script><script src="../static/staff-page.js?v=06123a70c3e2"></script>
 </body></html>

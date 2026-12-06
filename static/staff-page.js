@@ -68,7 +68,8 @@ function setupMessengerCabinet(me) {
     document.querySelectorAll('[data-cabinet]').forEach(a=>a.href=HOME[me.role]);
     document.getElementById('userName').textContent=me.short_name;
     StaffHub.start(me);
-    if(document.querySelector('#messenger')){setupMessengerCabinet(me);await WorkChat.open();}
+    if(document.querySelector('.msg-rail'))setupMessengerCabinet(me);
+    if(document.querySelector('#messenger'))await WorkChat.open();
     else await openProfile();
   }catch(err){toast(err.message,true);}
 })();
