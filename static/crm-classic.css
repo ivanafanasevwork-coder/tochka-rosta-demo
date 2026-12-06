@@ -274,159 +274,113 @@
 /* разделы CRM внутри страницы тоже появляются плавно */
 :root[data-design="classic"] .crm-page .tab.active { animation: tr-in .32s ease; }
 
-/* ===== «Стекло» — как в админке Уникума: цветной размытый фон, матовые панели, системный синий ===== */
+/* ===== «Стекло»: тот же классический дизайн — формы, скругления, шрифты, цвета не меняются.
+   Меняется только материал: панели из «жидкого стекла» как у Apple — сильное размытие с насыщенностью,
+   блик по верхней кромке, тонкий светлый край и мягкая тень; под стеклом — цветной фон или выбранные обои. ===== */
 :root[data-design="classic"][data-glass] :is(.crm-page, .staff-messenger, .profile-page) {
-  --gl-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --gl-blur: blur(28px) saturate(185%);
-  --ink: #007AFF; --deep: #1C1C1E; --sun: #FF3B30; --bg: #E9EDF6; --card: rgba(255, 255, 255, .58); --surface: var(--card);
-  --text: #1C1C1E; --muted: #6E6E78; --line: rgba(60, 60, 90, .12); --soft: rgba(255, 255, 255, .5); --inset: var(--soft); --edge: rgba(255, 255, 255, .7);
-  --gl-edge: inset 0 1px 0 rgba(255, 255, 255, .85), inset 0 0 0 1px rgba(255, 255, 255, .45);
-  --glow: var(--gl-edge), 0 10px 30px -12px rgba(40, 50, 90, .22);
-  --gl-wall: radial-gradient(42% 52% at 12% 18%, #9CC3FF 0%, transparent 70%), radial-gradient(46% 56% at 88% 12%, #F6B3D6 0%, transparent 70%),
-    radial-gradient(52% 60% at 72% 92%, #FFD3A3 0%, transparent 70%), radial-gradient(46% 52% at 8% 92%, #B2EEDB 0%, transparent 70%), #E9EDF6;
-  --side-bg: rgba(255, 255, 255, .42); --side-ink: var(--text); --top-bg: rgba(255, 255, 255, .5);
-  --btn-bg: #007AFF; --btn-rgb: 0, 122, 255; --green-bg: rgba(0, 122, 255, .12); --ring: #007AFF;
-  --accent: #007AFF; --green: #007AFF; --green-h: #0062CC; --green-d: #007AFF; --on-green: #fff; --accent-bar: #007AFF; --track: rgba(60, 60, 90, .1);
-  --chat-in: rgba(255, 255, 255, .82); --chat-out: #007AFF; --chat-wall: rgba(255, 255, 255, .18); --chat-dots: rgba(0, 0, 0, .035);
-  --r: 20px;
-  background: var(--gl-wall) fixed; font-family: var(--gl-font);
+  --gl-blur: blur(34px) saturate(190%) brightness(1.05);
+  --gl-sheen: linear-gradient(165deg, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, .14) 38%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, .1) 100%);
+  --card: rgb(255 255 255 / calc(var(--panel-alpha, .61) - .1)); --surface: var(--card);
+  --soft: rgba(255, 255, 255, .4); --inset: var(--soft);
+  --line: rgba(30, 70, 15, .1);
+  --gl-edge: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(255, 255, 255, .35),
+    inset 1px 0 0 rgba(255, 255, 255, .5), inset -1px 0 0 rgba(255, 255, 255, .25), inset 0 0 0 1px rgba(255, 255, 255, .22);
+  --glow: var(--gl-edge), 0 1px 2px rgba(20, 50, 10, .06), 0 14px 34px -14px rgba(20, 50, 10, .28);
+  --gl-wall: radial-gradient(40% 50% at 8% 12%, #BFE8A4 0%, transparent 70%), radial-gradient(44% 54% at 92% 8%, #9EDCCB 0%, transparent 70%),
+    radial-gradient(50% 58% at 78% 96%, #FFD3A8 0%, transparent 70%), radial-gradient(44% 50% at 4% 94%, #CDE6FF 0%, transparent 70%),
+    radial-gradient(30% 36% at 50% 50%, #E9F7D8 0%, transparent 75%), #EEF4EA;
+  --top-bg: rgba(255, 255, 255, .42);
+  --side-bg: linear-gradient(180deg, rgba(36, 72, 20, .74), rgba(8, 22, 3, .82));
+  --side-edge: inset -1px 0 0 rgba(255, 255, 255, .18), inset 1px 0 0 rgba(255, 255, 255, .06);
+  --chat-wall: rgba(255, 255, 255, .14); --chat-in: rgba(255, 255, 255, .8); --chat-out: rgba(214, 240, 196, .88);
 }
 :root[data-design="classic"][data-glass][data-theme="dark"] :is(.crm-page, .staff-messenger, .profile-page) {
-  --ink: #0A84FF; --deep: #000; --sun: #FF453A; --bg: #0B0D17; --card: rgba(36, 38, 50, .5);
-  --text: #F2F2F7; --muted: #A1A1AE; --line: rgba(255, 255, 255, .1); --soft: rgba(255, 255, 255, .08); --edge: rgba(255, 255, 255, .16);
-  --gl-edge: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 0 0 1px rgba(255, 255, 255, .08);
-  --glow: var(--gl-edge), 0 14px 40px -14px rgba(0, 0, 0, .7);
-  --gl-wall: radial-gradient(42% 52% at 12% 18%, #1F3E95 0%, transparent 70%), radial-gradient(46% 56% at 88% 12%, #5B2484 0%, transparent 70%),
-    radial-gradient(52% 60% at 72% 92%, #0E5470 0%, transparent 70%), radial-gradient(46% 52% at 8% 92%, #3A1D6B 0%, transparent 70%), #0B0D17;
-  --side-bg: rgba(30, 32, 44, .42); --top-bg: rgba(24, 26, 36, .5);
-  --btn-bg: #0A84FF; --btn-rgb: 10, 132, 255; --green-bg: rgba(10, 132, 255, .18);
-  --accent: #0A84FF; --green: #0A84FF; --green-h: #409CFF; --green-d: #0A84FF; --accent-bar: #0A84FF; --track: rgba(255, 255, 255, .1);
-  --chat-in: rgba(58, 60, 74, .78); --chat-out: #0A84FF; --chat-wall: rgba(0, 0, 0, .12); --chat-dots: rgba(255, 255, 255, .03);
+  --gl-sheen: linear-gradient(165deg, rgba(255, 255, 255, .12) 0%, rgba(255, 255, 255, .03) 40%, rgba(255, 255, 255, 0) 62%, rgba(255, 255, 255, .03) 100%);
+  --card: rgb(18 34 20 / calc(var(--panel-alpha, .68) - .16)); --soft: rgba(255, 255, 255, .07);
+  --line: rgba(166, 220, 134, .12);
+  --gl-edge: inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 -1px 0 rgba(255, 255, 255, .04),
+    inset 1px 0 0 rgba(255, 255, 255, .07), inset 0 0 0 1px rgba(166, 220, 134, .08);
+  --glow: var(--gl-edge), 0 18px 44px -16px rgba(0, 0, 0, .75);
+  --gl-wall: radial-gradient(40% 50% at 8% 12%, #1E5A2A 0%, transparent 70%), radial-gradient(44% 54% at 92% 8%, #0F4D50 0%, transparent 70%),
+    radial-gradient(50% 58% at 78% 96%, #5A3417 0%, transparent 70%), radial-gradient(44% 50% at 4% 94%, #1C2F5C 0%, transparent 70%), #061008;
+  --top-bg: rgba(8, 20, 10, .45);
+  --side-bg: linear-gradient(180deg, rgba(14, 40, 14, .62), rgba(2, 8, 2, .74));
+  --chat-wall: rgba(0, 0, 0, .12); --chat-in: rgba(30, 52, 34, .82); --chat-out: rgba(43, 90, 28, .9);
 }
-:root[data-design="classic"][data-glass] :is(.crm-page, .staff-messenger, .profile-page) :where(*) { font-family: var(--gl-font) !important; }
-:root[data-design="classic"][data-glass] :is(.crm-page, .staff-messenger, .profile-page) :is(h1, h2, h3, button, .space-switch a, .crm-brand span, .crm-metric b) {
-  text-transform: none !important; letter-spacing: -.01em !important;
-}
+:root[data-design="classic"][data-glass][data-wallpaper="default"] :is(.crm-page, .staff-messenger, .profile-page) { background: var(--gl-wall) fixed; }
 
-/* матовые панели */
-:root[data-design="classic"][data-glass] :is(.crm-sidebar, .msg-rail, .crm-topbar, .msg-topbar.hub-bar, .crm-metric, .crm-panel, .card, .table-wrap,
-  .profile-sheet, .chat-shell, .chat-head, .chat-compose, dialog, .staff-dialog, .guide-dialog, .tour-tip, .crm-matches, .payment-notice) {
-  -webkit-backdrop-filter: var(--gl-blur); backdrop-filter: var(--gl-blur); background-image: none;
-}
+/* материал: размытие + блик на всех панелях; формы остаются от классического дизайна */
 :root[data-design="classic"][data-glass] .crm-page :is(.crm-metric, .crm-panel, .card, .table-wrap),
-:root[data-design="classic"][data-glass] .profile-page .profile-sheet { border: 0; border-radius: var(--r); background: var(--card); box-shadow: var(--glow); }
-:root[data-design="classic"][data-glass] :is(dialog, .staff-dialog, .guide-dialog, .tour-tip, .crm-matches, .payment-notice) {
-  background-color: var(--card); color: var(--text); border: 0; border-radius: 26px; box-shadow: var(--gl-edge), 0 40px 90px -30px rgba(0, 0, 0, .45);
-}
-:root[data-design="classic"][data-glass] dialog::backdrop { background: rgba(10, 12, 24, .22); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-
-/* колонка: светлое стекло, тёмный текст */
-:root[data-design="classic"][data-glass] :is(.crm-sidebar, .msg-rail) {
-  margin: 0; top: 0; height: 100dvh; border: 0; border-radius: 0;
-  background: var(--side-bg); color: var(--text); box-shadow: inset -1px 0 0 var(--edge);
-}
-:root[data-design="classic"][data-glass] :is(.crm-brand, .msg-brand) img { filter: none; }
-:root[data-design="classic"][data-glass][data-theme="dark"] :is(.crm-brand, .msg-brand) img { filter: brightness(0) invert(1); }
-:root[data-design="classic"][data-glass] :is(.crm-brand, .msg-brand) span { background: var(--soft); color: var(--ink); box-shadow: var(--gl-edge); }
-:root[data-design="classic"][data-glass] :is(.crm-nav, .msg-navigation) .nav-caption { color: var(--muted); }
-:root[data-design="classic"][data-glass] :is(.crm-nav, .msg-navigation, .crm-support, .msg-rail-footer) :is(button, a) { color: var(--text); opacity: .86; }
-:root[data-design="classic"][data-glass] :is(.crm-nav, .msg-navigation) :is(.crm-icon, svg) { color: var(--ink); }
-:root[data-design="classic"][data-glass] :is(.crm-nav, .msg-navigation, .crm-support, .msg-rail-footer) :is(button, a):hover:not(:disabled) { background: var(--soft); color: var(--text); opacity: 1; }
-:root[data-design="classic"][data-glass] .crm-nav button.active,
-:root[data-design="classic"][data-glass] :is(.msg-navigation, .msg-rail-footer) a[aria-current] {
-  background: var(--card); color: var(--ink); opacity: 1; font-weight: 600; box-shadow: var(--glow);
-}
-:root[data-design="classic"][data-glass] .crm-nav button.active .crm-icon,
-:root[data-design="classic"][data-glass] :is(.msg-navigation, .msg-rail-footer) a[aria-current] svg { color: var(--ink); }
-:root[data-design="classic"][data-glass] :is(.crm-support, .msg-rail-footer) { background: var(--soft); box-shadow: var(--gl-edge); }
-:root[data-design="classic"][data-glass] :is(.crm-support, .msg-rail-footer) :is(button, a) { color: var(--muted); }
-:root[data-design="classic"][data-glass] :is(.crm-nav, .msg-rail) .hub-count { background: var(--sun); }
-
-/* переключатель CRM ⇄ Мессенджер — сегмент как в iOS */
-:root[data-design="classic"][data-glass] .space-switch { color: var(--muted); background: rgba(120, 120, 140, .14); box-shadow: none; }
-:root[data-design="classic"][data-glass] .space-switch a:not([aria-current]):hover { color: var(--text); }
-:root[data-design="classic"][data-glass] .space-thumb { background: var(--card); box-shadow: var(--glow); }
-:root[data-design="classic"][data-glass][data-theme="dark"] .space-thumb { background: rgba(255, 255, 255, .16); }
-:root[data-design="classic"][data-glass] .space-switch :is(a[aria-current], [data-active=crm] a[data-space=crm], [data-active=chat] a[data-space=chat]) { color: var(--text); }
-:root[data-design="classic"][data-glass] .space-switch :is(a[aria-current], [data-active=crm] a[data-space=crm], [data-active=chat] a[data-space=chat]) svg { color: var(--ink); }
-
-/* шапка */
-:root[data-design="classic"][data-glass] :is(.crm-topbar, .msg-topbar.hub-bar) {
-  margin: 0; min-height: 66px; padding: 12px clamp(20px, 2.4vw, 32px); border: 0; border-radius: 0;
-  background: var(--top-bg); box-shadow: inset 0 -1px 0 var(--line);
-}
-:root[data-design="classic"][data-glass] :is(.crm-search input, .crm-logout, .msg-icon, .msg-nav-toggle, .msg-topbar .hub-bell, .crm-account .theme-picker, .crm-account .material-switch, .msg-clock) {
-  background: var(--soft); box-shadow: var(--gl-edge); border: 0; border-radius: 999px;
-}
-:root[data-design="classic"][data-glass] .crm-account .theme-picker button { border-radius: 999px; }
-:root[data-design="classic"][data-glass] :is(#crmAvatar, .hub-avatar) { border-radius: 50%; background: linear-gradient(135deg, #5AC8FA, #007AFF); }
-
-/* таблицы, поля, кнопки-«пилюли» */
-:root[data-design="classic"][data-glass] .crm-page th { background: rgba(255, 255, 255, .35); }
-:root[data-design="classic"][data-glass][data-theme="dark"] .crm-page th { background: rgba(255, 255, 255, .04); }
-:root[data-design="classic"][data-glass] .crm-page tbody tr:hover td { background: rgba(0, 122, 255, .06); }
-:root[data-design="classic"][data-glass] .crm-page main:not(.msg-embed) :is(input:not([type=checkbox]):not([type=radio]), select, textarea) {
-  border: 0; border-radius: 12px; background: var(--soft); box-shadow: var(--gl-edge);
-}
-:root[data-design="classic"][data-glass] .crm-page main:not(.msg-embed) :is(input, select, textarea):focus { background: var(--card); box-shadow: var(--gl-edge), 0 0 0 3px rgba(0, 122, 255, .3); }
-:root[data-design="classic"][data-glass] .crm-page main:not(.msg-embed) button:not(.secondary):not(.danger):not(.crm-due-item):not([data-segment]):not(.crm-panel-head button),
-:root[data-design="classic"][data-glass] .profile-page .profile-actions button:not(.secondary) {
-  border-radius: 999px; background: var(--btn-bg); font-size: 13px; font-weight: 600; box-shadow: none;
-}
-:root[data-design="classic"][data-glass] .crm-page main:not(.msg-embed) button:not(.secondary):not(.danger):not(.crm-due-item):not([data-segment]):not(.crm-panel-head button):hover { transform: none; filter: brightness(1.08); }
-:root[data-design="classic"][data-glass] .crm-page main:not(.msg-embed) button.secondary,
-:root[data-design="classic"][data-glass] .crm-page main:not(.msg-embed) button.secondary:hover { border-radius: 999px; background: var(--soft); color: var(--ink); box-shadow: var(--gl-edge); font-size: 13px; font-weight: 600; }
-:root[data-design="classic"][data-glass] .crm-page main:not(.msg-embed) button.danger { border-radius: 999px; background: var(--soft); color: var(--sun); box-shadow: var(--gl-edge); }
-:root[data-design="classic"][data-glass] .crm-page .client-segments button { border-radius: 999px; background: var(--soft); box-shadow: var(--gl-edge); }
-:root[data-design="classic"][data-glass] .crm-page .client-segments button[aria-pressed="true"] { background: var(--ink); color: #fff; }
-:root[data-design="classic"][data-glass] .crm-page .crm-panel-head button { border-radius: 999px; background: var(--soft); box-shadow: var(--gl-edge); }
-
-/* сводка */
-:root[data-design="classic"][data-glass] .crm-page .crm-hero {
-  border: 0; border-radius: 24px; color: var(--text); background: var(--card); box-shadow: var(--glow);
+:root[data-design="classic"][data-glass] .profile-page .profile-sheet,
+:root[data-design="classic"][data-glass] .staff-messenger .chat-shell,
+:root[data-design="classic"][data-glass] .crm-workspace > main#messenger .chat-shell {
+  background: var(--gl-sheen), var(--card); box-shadow: var(--glow);
   -webkit-backdrop-filter: var(--gl-blur); backdrop-filter: var(--gl-blur);
 }
-:root[data-design="classic"][data-glass] .crm-page .crm-hero p { color: var(--muted); }
-:root[data-design="classic"][data-glass] .crm-page .crm-date { color: var(--ink); }
-:root[data-design="classic"][data-glass] .crm-page .crm-hero h1 { font-weight: 700; }
-:root[data-design="classic"][data-glass] .crm-page .crm-hero-art { display: none; }
-:root[data-design="classic"][data-glass] .crm-page .crm-hero .crm-add { border-radius: 999px; background: var(--ink); font-size: 13px; font-weight: 600; box-shadow: none; }
-:root[data-design="classic"][data-glass] .crm-page .crm-metric-icon { border-radius: 12px; background: var(--green-bg); color: var(--ink); box-shadow: none; }
-:root[data-design="classic"][data-glass] .crm-page .crm-metric b { font-weight: 700; }
-:root[data-design="classic"][data-glass] .crm-page .crm-debt-total { background: var(--soft); }
+:root[data-design="classic"][data-glass] :is(.crm-search input, .crm-logout, .msg-icon, .msg-nav-toggle, .hub-bell, .crm-account .theme-picker, .crm-account .material-switch, .crm-account .msg-clock) {
+  background: var(--gl-sheen), var(--card); box-shadow: var(--glow); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+}
+:root[data-design="classic"][data-glass] .crm-account .theme-picker button { border-radius: 7px; }
+:root[data-design="classic"][data-glass] :is(dialog, .staff-dialog, .guide-dialog, .tour-tip, .crm-matches, .payment-notice, .hub-panel) {
+  background: var(--gl-sheen), var(--card); color: var(--text); box-shadow: var(--gl-edge), 0 40px 90px -30px rgba(0, 0, 0, .45);
+  -webkit-backdrop-filter: var(--gl-blur); backdrop-filter: var(--gl-blur);
+}
+:root[data-design="classic"][data-glass] dialog::backdrop { background: rgba(6, 16, 1, .2); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+
+/* тёмная колонка — дымчатое стекло; положение и размеры как в обычном дизайне */
+:root[data-design="classic"][data-glass] :is(.crm-sidebar, .msg-rail) {
+  margin: 0; top: 0; height: 100dvh; border: 0; border-radius: 0;
+  background: var(--side-bg); box-shadow: var(--side-edge);
+  -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%);
+}
+:root[data-design="classic"][data-glass] :is(.crm-support, .msg-rail-footer, .space-switch) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 0 0 1px rgba(255, 255, 255, .06); }
+:root[data-design="classic"][data-glass] .space-thumb { box-shadow: inset 0 1px 0 #fff, 0 4px 14px -4px rgba(0, 0, 0, .45); }
+
+/* шапка — светлое стекло с бликом */
+:root[data-design="classic"][data-glass] :is(.crm-topbar, .msg-topbar.hub-bar) {
+  margin: 0; border: 0; border-radius: 0; background: var(--top-bg);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .55), 0 1px 0 var(--line);
+  -webkit-backdrop-filter: var(--gl-blur); backdrop-filter: var(--gl-blur);
+}
+:root[data-design="classic"][data-glass][data-theme="dark"] :is(.crm-topbar, .msg-topbar.hub-bar) { box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .06), 0 1px 0 var(--line); }
+
+/* сводка: тёмный блок тоже из дымчатого стекла, рисунок как в обычном дизайне */
+:root[data-design="classic"][data-glass] .crm-page .crm-hero {
+  background: var(--side-bg); box-shadow: var(--side-edge), inset 0 1px 0 rgba(255, 255, 255, .18), var(--glow);
+  -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%);
+}
+:root[data-design="classic"][data-glass] .crm-page .crm-hero-art { inset: 0 0 0 40%; mask-image: none; }
+:root[data-design="classic"][data-glass] .crm-page .crm-hero-art i { display: block; }
+:root[data-design="classic"][data-glass] .crm-page .crm-hero-art::before,
+:root[data-design="classic"][data-glass] .crm-page .crm-hero-art::after { content: none; }
+:root[data-design="classic"][data-glass] .crm-page .crm-metric-icon { box-shadow: none; }
+
+/* таблицы и поля — полупрозрачные, чтобы стекло читалось целиком */
+:root[data-design="classic"][data-glass] .crm-page th { background: rgba(255, 255, 255, .3); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+:root[data-design="classic"][data-glass][data-theme="dark"] .crm-page th { background: rgba(255, 255, 255, .04); }
+:root[data-design="classic"][data-glass] .crm-page main:not(.msg-embed) :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { background: var(--soft); }
+:root[data-design="classic"][data-glass] .crm-page main:not(.msg-embed) :is(input, select, textarea):focus { background: var(--card); }
 
 /* мессенджер */
-:root[data-design="classic"][data-glass] .staff-messenger { --msg-active-text: #fff; }
-:root[data-design="classic"][data-glass] .staff-messenger .chat-shell { background: var(--card); }
-:root[data-design="classic"][data-glass] .staff-messenger .chat-sidebar { background: transparent; }
-:root[data-design="classic"][data-glass] .staff-messenger :is(.chat-head, .chat-compose) { background: var(--top-bg); }
-:root[data-design="classic"][data-glass] .chat-search { background: var(--soft); box-shadow: var(--gl-edge); border-radius: 999px; }
-:root[data-design="classic"][data-glass] .chat-room[aria-pressed=true] { background: var(--ink); }
-:root[data-design="classic"][data-glass] .chat-avatar.hue-0 { background: linear-gradient(135deg, #5AC8FA, #007AFF); }
-:root[data-design="classic"][data-glass] .chat-avatar.hue-1 { background: linear-gradient(135deg, #AF52DE, #5856D6); }
-:root[data-design="classic"][data-glass] .chat-avatar.hue-2 { background: linear-gradient(135deg, #FFB067, #FF9500); }
-:root[data-design="classic"][data-glass] .chat-avatar.hue-3 { background: linear-gradient(135deg, #63E6BE, #34C759); }
-:root[data-design="classic"][data-glass] .chat-avatar.hue-4 { background: linear-gradient(135deg, #FF8FB1, #FF2D55); }
-:root[data-design="classic"][data-glass] .chat-avatar { border-radius: 50%; }
-:root[data-design="classic"][data-glass] .mine .chat-bubble { color: #fff; }
-:root[data-design="classic"][data-glass] .mine .chat-bubble :is(time, .meta, small) { color: rgba(255, 255, 255, .78); }
-:root[data-design="classic"][data-glass] .chat-input [data-send] { background: var(--ink); border-radius: 50%; }
+:root[data-design="classic"][data-glass] :is(.staff-messenger, .msg-embed) .chat-sidebar { background: transparent; }
+:root[data-design="classic"][data-glass] :is(.staff-messenger, .msg-embed) :is(.chat-head, .chat-compose) {
+  background: var(--top-bg); -webkit-backdrop-filter: var(--gl-blur); backdrop-filter: var(--gl-blur);
+}
+:root[data-design="classic"][data-glass] .chat-bubble { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 1px 2px rgba(30, 70, 15, .12); }
+:root[data-design="classic"][data-glass][data-theme="dark"] .chat-bubble { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 1px 2px rgba(0, 0, 0, .3); }
 
-/* без размытия — плотнее, чтобы текст читался */
+/* без размытия (старые браузеры, «уменьшить прозрачность») — плотнее, чтобы текст читался */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root[data-design="classic"][data-glass] :is(.crm-page, .staff-messenger, .profile-page) { --card: rgba(255, 255, 255, .9); --side-bg: rgba(255, 255, 255, .85); --top-bg: rgba(255, 255, 255, .9); }
-  :root[data-design="classic"][data-glass][data-theme="dark"] :is(.crm-page, .staff-messenger, .profile-page) { --card: rgba(36, 38, 50, .92); --side-bg: rgba(30, 32, 44, .9); --top-bg: rgba(24, 26, 36, .92); }
+  :root[data-design="classic"][data-glass] :is(.crm-page, .staff-messenger, .profile-page) { --card: rgba(255, 255, 255, .92); --top-bg: rgba(255, 255, 255, .92); }
+  :root[data-design="classic"][data-glass][data-theme="dark"] :is(.crm-page, .staff-messenger, .profile-page) { --card: rgba(18, 34, 20, .95); --top-bg: rgba(8, 20, 10, .95); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  :root[data-design="classic"][data-glass] :is(.crm-page, .staff-messenger, .profile-page) { --card: rgba(255, 255, 255, .94); --side-bg: rgba(255, 255, 255, .9); --top-bg: rgba(255, 255, 255, .94); }
-  :root[data-design="classic"][data-glass][data-theme="dark"] :is(.crm-page, .staff-messenger, .profile-page) { --card: rgba(36, 38, 50, .95); --side-bg: rgba(30, 32, 44, .94); --top-bg: rgba(24, 26, 36, .95); }
+  :root[data-design="classic"][data-glass] :is(.crm-page, .staff-messenger, .profile-page) { --card: rgba(255, 255, 255, .95); --top-bg: rgba(255, 255, 255, .95); }
+  :root[data-design="classic"][data-glass][data-theme="dark"] :is(.crm-page, .staff-messenger, .profile-page) { --card: rgba(18, 34, 20, .96); --top-bg: rgba(8, 20, 10, .96); }
 }
 @media (max-width: 920px) {
   :root[data-design="classic"][data-glass] .crm-page .crm-sidebar { height: auto; }
-  :root[data-design="classic"][data-glass] :is(.crm-page, .staff-messenger, .profile-page) { background-attachment: scroll; }
-}
-@media (max-width: 700px) {
-  :root[data-design="classic"][data-glass] .msg-rail.is-open { background: var(--card); box-shadow: 10px 0 40px rgba(20, 30, 60, .25); }
+  :root[data-design="classic"][data-glass][data-wallpaper="default"] :is(.crm-page, .staff-messenger, .profile-page) { background-attachment: scroll; }
 }
 
 /* мессенджер: та же шапка и колонка, что в CRM */
