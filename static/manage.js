@@ -215,6 +215,7 @@ function bindForm(id, path, done, transform = d => d) {
     setupCrm(me);
     setupCrmWorkspace(me);
     StaffHub.start(me);
+    try { localStorage.setItem('tochka-rosta.crm-shell', '1'); } catch {}
     if (me.role !== 'employee') setupEmployees();
     const sections = {overview: loadCrmOverview, courses: loadCourses, clients: loadClients, finance: loadFinance,
                       enroll: loadEnrollments, staff: loadEmployees, users: loadUsers, groups: loadGroups, audit: loadAudit};

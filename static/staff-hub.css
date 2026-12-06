@@ -110,3 +110,11 @@ nav:not(.crm-nav):not(.space-switch) a[data-messenger-link] {display:inline-flex
 
 /* место под колокольчик, пока он не подгрузился, — шапка не сдвигается */
 .hub-bell-slot {display:inline-block;flex:none;width:38px;height:38px;}
+
+/* мессенджер внутри CRM: колонка и шапка те же, меняется только рабочая область */
+.crm-workspace > main#messenger[hidden], .space-chat .crm-workspace > main:not(#messenger) {display:none !important;}
+.space-chat .crm-workspace {height:100dvh;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
+.space-chat .crm-workspace > .crm-topbar {flex:none;}
+.crm-workspace > main#messenger {display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;width:100%;max-width:none;margin:0;padding:0;background:transparent;}
+.crm-workspace > main#messenger .chat-shell {width:100%;flex:1;min-height:0;height:100%;border:0;border-radius:0;box-shadow:none;}
+@media (max-width:920px) {.space-chat .crm-workspace {height:calc(100dvh - 8px);}}

@@ -43,10 +43,10 @@ const safe = fn => async (...args) => { try { await fn(...args); } catch (e) { t
 async function requireRole(...roles) {
   await api('auth/csrf');
   const me = await api('auth/me');
-  if (!roles.includes(me.role)) { location.href = HOME[me.role] || BASE; throw new Error('Чужой кабинет'); }
+  if (!roles.includes(me.role)) { try { localStorage.removeItem('tochka-rosta.crm-shell'); } catch {} location.href = HOME[me.role] || BASE; throw new Error('Чужой кабинет'); }
   document.body.dataset.role = me.role;
   document.getElementById('userName').textContent = me.short_name + ' · ' + me.role_label;
-  document.getElementById('logout').onclick = safe(async () => { await api('auth/logout', { method: 'POST' }); location.href = BASE; });
+  document.getElementById('logout').onclick = safe(async () => { try { localStorage.removeItem('tochka-rosta.crm-shell'); } catch {} await api('auth/logout', { method: 'POST' }); location.href = BASE; });
   return me;
 }
 
