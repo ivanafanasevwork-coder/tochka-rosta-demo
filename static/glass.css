@@ -78,9 +78,8 @@
     0 6px 22px -7px var(--glass-shade);
 }
 [data-glass] :is(.crm-metric, .crm-panel, .login-card, .card:not(.notice, .master-card, .continue)) { border-color: var(--glass-edge); }
-[data-glass] :is(.crm-metric, .crm-panel, .crm-workspace .card) { border-radius: 20px; }
 [data-glass] .crm-topbar, [data-glass] body > header { background-color: var(--glass-bar-fill); }
-[data-glass] .crm-topbar { border: 1px solid var(--glass-edge); }
+[data-glass] .crm-topbar { border: 0; border-bottom: 1px solid var(--glass-edge); }
 [data-glass] .crm-sidebar {
   background-color: var(--glass-side-fill);
   background-image: linear-gradient(136deg, #b0eae818, transparent 48%, #31736426);
@@ -91,14 +90,12 @@
   box-shadow: inset 0 1px #c5ffe94d, inset 3px 0 #abf2c5; color: #dcffe8;
 }
 [data-glass] .crm-metric-icon {
-  border-radius: 11px; box-shadow: inset 0 1px 0 var(--glass-highlight), 0 1px 3px var(--glass-rim);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 1px 3px var(--glass-rim);
   background-image: linear-gradient(145deg, #ffffff20, transparent 55%);
 }
-[data-glass] :is(.crm-account .theme-picker, .crm-account .material-switch, .crm-search input, .crm-logout) { border-radius: 22px; }
-[data-glass] .crm-account .theme-picker button { border-radius: 20px; }
 [data-glass] .crm-hero {
   background: radial-gradient(ellipse at 80% 20%, #387c6e, transparent 60%), linear-gradient(112deg,#102d40,#155358);
-  border-color: #a1dbbf72; border-radius: 24px;
+  border-color: #a1dbbf72;
   box-shadow: inset 0 1px #d6fff459, inset 0 -1px #96dbd042, 0 8px 26px -10px var(--glass-shade);
 }
 [data-glass] .crm-hero-art {
@@ -116,7 +113,7 @@
   background: radial-gradient(ellipse at 65% 94%, transparent 44%, #4a989355 48%, #b4f0e88c 50.8%,
     #e7fff1dc 51.55%, #86c9bb99 51.9%, #4b988b88 53%, #17545788 56%, #a1ddcc4d 57.2%, transparent 57.7%);
 }
-[data-glass] .crm-add { border-radius: 24px; box-shadow: inset 0 1px #e3fff4ba, 0 2px 7px #052d2a30; }
+[data-glass] .crm-add { box-shadow: inset 0 1px #e3fff4ba, 0 2px 7px #052d2a30; }
 [data-glass] :is(.staff-dialog, .guide-dialog, .payment-notice, .tour-tip, .crm-matches) {
   background-color: var(--glass-popup-fill);
 }
@@ -124,10 +121,6 @@
 [data-glass] .crm-due-item { background: transparent; }
 [data-glass] .crm-due-item:hover { background: var(--inset); }
 
-@media (min-width: 921px) {
-  [data-glass] .crm-sidebar { margin: 12px 0 12px 12px; top: 12px; height: calc(100dvh - 24px); border-radius: 22px; }
-  [data-glass] .crm-topbar { margin: 12px clamp(20px, 2.6vw, 46px) 0; min-height: 60px; padding: 10px 18px; border-radius: 20px; }
-}
 @media (max-width: 920px) {
   [data-glass] body { background-attachment: scroll; background-size: 100% 100vh; }
   [data-glass] .crm-topbar, [data-glass] .crm-sidebar { border-radius: 0; }

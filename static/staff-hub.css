@@ -118,3 +118,5 @@ nav:not(.crm-nav):not(.space-switch) a[data-messenger-link] {display:inline-flex
 .crm-workspace > main#messenger {display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;width:100%;max-width:none;margin:0;padding:0;background:transparent;}
 .crm-workspace > main#messenger .chat-shell {width:100%;flex:1;min-height:0;height:100%;border:0;border-radius:0;box-shadow:none;}
 @media (max-width:920px) {.space-chat .crm-workspace {height:calc(100dvh - 8px);}}
+/* встроенный мессенджер: класс списка стоит на самом блоке, а не внутри .staff-messenger */
+@media (max-width:700px) {main.msg-embed.chat-list-open .chat-sidebar {display:flex;padding:12px 6px 0;}}
