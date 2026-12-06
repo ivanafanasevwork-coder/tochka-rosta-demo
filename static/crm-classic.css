@@ -30,8 +30,8 @@
 }
 
 /* ===== Левая колонка (CRM и мессенджер/профиль) ===== */
-:root[data-design="classic"] .crm-page .crm-frame { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; align-items: start; }
-:root[data-design="classic"] :is(.staff-messenger, .profile-page) .msg-frame { grid-template-columns: 248px minmax(0, 1fr); }
+:root[data-design="classic"] .crm-page .crm-frame { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 100vh; align-items: start; }
+:root[data-design="classic"] :is(.staff-messenger, .profile-page) .msg-frame { grid-template-columns: 264px minmax(0, 1fr); }
 :root[data-design="classic"] .profile-page .msg-frame { display: grid; min-height: 100vh; align-items: start; }
 :root[data-design="classic"] .profile-page .msg-rail { position: sticky; top: 0; height: 100dvh; }
 
@@ -265,3 +265,11 @@
   :root[data-design="classic"] .profile-page .msg-frame { display: flex; position: relative; }
   :root[data-design="classic"] .profile-page .msg-workspace { flex: 1; min-width: 0; }
 }
+
+/* переключатель CRM ⇄ Мессенджер в тёмной колонке */
+:root[data-design="classic"] .space-switch { color: rgba(255, 255, 255, .78); background: rgba(255, 255, 255, .07); }
+:root[data-design="classic"] .space-switch a { font-family: Montserrat, Inter, sans-serif; font-weight: 700; font-size: 12px; letter-spacing: -.01em; }
+:root[data-design="classic"] .space-switch :is(a[aria-current], [data-active=crm] a[data-space=crm], [data-active=chat] a[data-space=chat]) svg { color: #4e8a2c; }
+:root[data-design="classic"] .space-switch .hub-count { background: var(--sun); color: #fff; }
+/* разделы CRM внутри страницы тоже появляются плавно */
+:root[data-design="classic"] .crm-page .tab.active { animation: tr-in .32s ease; }

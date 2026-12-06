@@ -4,15 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Демо · Администрирование — «Точка Роста»</title>
-  <script src="../static/theme.js?v=a90651670e1a"></script>
+  <script src="../static/theme.js?v=a7731277d48c"></script>
   <link rel="stylesheet" href="../static/style.css?v=6385565693f6">
   <link rel="stylesheet" href="../static/manage.css?v=36eac1dea7bb">
   <link rel="stylesheet" href="../static/glass.css?v=1825e19661f5">
   <link rel="stylesheet" href="../static/appearance.css?v=6ab80884e27e">
   <script defer src="../static/appearance.js?v=7ca99c187bd4"></script>
   <link rel="stylesheet" href="../static/studio-chat.css?v=ed7614a9149a">
-  <link rel="stylesheet" href="../static/staff-hub.css?v=db20120d1a65">
-  <link rel="stylesheet" href="../static/crm-classic.css?v=963c6986ccb9">
+  <link rel="stylesheet" href="../static/staff-hub.css?v=d5614137045d">
+  <link rel="stylesheet" href="../static/crm-classic.css?v=cda464102769">
   <link rel="stylesheet" href="../static/demo.css?v=737cd38361d1">
 </head>
 <body class="crm-page">
@@ -39,6 +39,11 @@
   <div class="crm-frame">
     <aside class="crm-sidebar">
       <div class="crm-brand"><img src="../static/logo.png" alt="Учебный центр «Точка Роста»"><span>CRM</span></div>
+      <nav class="space-switch" data-active="crm" aria-label="CRM или мессенджер">
+        <span class="space-thumb" aria-hidden="true"></span>
+        <a href="../manage/" data-cabinet data-space="crm" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span data-cabinet-label>CRM</span></a>
+        <a href="../messenger/" data-messenger-link data-space="chat"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11a8 8 0 0 1-8 8H8l-5 3 1-6A8 8 0 1 1 21 11Z"/></svg><span>Мессенджер</span><span class="hub-count" data-unread-count hidden></span></a>
+      </nav>
       <nav class="crm-nav" aria-label="Разделы CRM">
         <div class="nav-group"><span class="nav-caption">Рабочее пространство</span>
           <button type="button" data-tab="overview" class="active" aria-current="page"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-overview"/></svg>Сводка</button>
@@ -53,7 +58,6 @@
         <div class="nav-group"><span class="nav-caption">Управление</span>
           <button type="button" data-tab="staff"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-users"/></svg>Сотрудники</button>
           <button type="button" data-tab="users"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-users"/></svg>Пользователи</button>
-          <a data-messenger-link href="../messenger/"><svg class="crm-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11a8 8 0 0 1-8 8H8l-5 3 1-6A8 8 0 1 1 21 11Z"/></svg>Мессенджер <span class="hub-count" data-unread-count hidden></span></a>
           <button type="button" data-tab="audit"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-audit"/></svg>Журнал действий</button>
         </div>
       </nav>
@@ -296,5 +300,6 @@
   <script src="../static/course-studio.js?v=81553e5c698f"></script>
   <script src="../static/staff-hub.js?v=4c92be45f467"></script>
   <script src="../static/manage.js?v=971b3f1e3cbe"></script>
+<script src="../static/space-switch.js?v=145b5333d08e"></script>
 </body>
 </html>

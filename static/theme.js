@@ -28,6 +28,11 @@
       return normalize({theme:localStorage.getItem('tochka-rosta.theme'), glass:localStorage.getItem('tochka-rosta.glass') === 'on'});
     } catch { return {...defaults}; }
   }
+  // плавное появление после переключателя «CRM ⇄ Мессенджер» (space-switch.js)
+  try {
+    const enter = sessionStorage.getItem('space-enter');
+    if (enter) { sessionStorage.removeItem('space-enter'); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) root.classList.add('space-enter-' + enter); }
+  } catch {}
   let state = read();
   let persisted = true;
   // Preserve the selected hue. Only adjust brightness when a button or link would be hard to read.

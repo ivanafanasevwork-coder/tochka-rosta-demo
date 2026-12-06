@@ -43,6 +43,7 @@ function setupMessengerCabinet(me) {
     a.hidden=teacher ? a.dataset.cabinetRole!=='teacher' :
       a.dataset.cabinetRole!=='manage' || !staffHasAccess(me,a.dataset.section);
   });
+  document.querySelectorAll('[data-cabinet-label]').forEach(el=>{el.textContent=teacher?'Кабинет':'CRM';});
   document.querySelector('[data-msg-role]').textContent=me.job_title || me.role_label;
   document.getElementById('userName').textContent=me.full_name || me.short_name;
   if(staffHasAccess(me,'clients')){

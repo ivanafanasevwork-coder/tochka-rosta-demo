@@ -13,7 +13,7 @@
 .crm-nav a[data-messenger-link] {display:flex;align-items:center;gap:12px;border-radius:9px;color:var(--side-ink);padding:9px 11px;min-height:40px;font:500 14px/1.35 Inter,sans-serif;border:1px solid transparent;}
 .crm-nav a[data-messenger-link]:hover {background:var(--side-light);color:white;}
 .crm-nav .hub-count {margin-inline-start:auto;background:#b6f1c4;color:#183024;}
-nav:not(.crm-nav) a[data-messenger-link] {display:inline-flex;align-items:center;gap:6px;padding:8px 12px;color:var(--green-d);font-size:14px;font-weight:600;}
+nav:not(.crm-nav):not(.space-switch) a[data-messenger-link] {display:inline-flex;align-items:center;gap:6px;padding:8px 12px;color:var(--green-d);font-size:14px;font-weight:600;}
 .hub-panel {position:absolute;z-index:60;right:0;top:calc(100% + 12px);width:min(360px,90vw);margin:0;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--text);box-shadow:0 14px 45px #10182033;overflow:hidden;}
 .hub-panel h2 {font-size:16px;padding:14px 16px;margin:0;border-bottom:1px solid var(--line);}
 [data-notices] {max-height:52vh;overflow-y:auto;}
@@ -74,3 +74,36 @@ nav:not(.crm-nav) a[data-messenger-link] {display:inline-flex;align-items:center
 .chat-head [data-room-face] {display:inline-flex;flex:none;}
 .chat-file video {width:clamp(180px,44vw,400px);}
 @media(max-width:450px){.chat-head [data-room-face] .chat-avatar {width:32px;height:32px;border-radius:10px;}}
+
+/* ===== Переключатель «CRM ⇄ Мессенджер» и анимация перехода ===== */
+.space-switch {position:relative;isolation:isolate;display:grid;grid-template-columns:1fr 1fr;padding:4px;margin:2px 0 14px;border-radius:14px;background:rgb(255 255 255 / 8%);box-shadow:inset 0 0 0 1px rgb(255 255 255 / 10%);}
+.space-switch a {position:relative;z-index:1;-webkit-tap-highlight-color:transparent;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;padding:9px 4px;border-radius:10px;color:inherit;text-decoration:none;font:650 13px/1.2 Inter,sans-serif;white-space:nowrap;transition:color .3s ease;}
+.space-switch a:not([aria-current]):hover {color:#fff;}
+.space-switch svg {flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+.space-switch .hub-count {position:absolute;top:2px;right:4px;min-width:17px;height:17px;padding:0 5px;border-radius:999px;display:grid;place-items:center;font-size:10px;font-weight:700;}
+.space-thumb {position:absolute;z-index:0;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:10px;background:#fff;
+  box-shadow:0 8px 18px -8px rgb(0 0 0 / 55%);transition:transform .42s cubic-bezier(.34,1.45,.5,1),opacity .25s;}
+.space-switch[data-active=chat] .space-thumb {transform:translateX(100%);}
+.space-switch[data-active=none] .space-thumb {opacity:0;transform:scale(.6);}
+.space-switch a[aria-current], .space-switch[data-active=crm] a[data-space=crm], .space-switch[data-active=chat] a[data-space=chat] {color:#061001;}
+
+@keyframes space-out-left {to {opacity:0;transform:translateX(-48px) scale(.985);filter:blur(2px);}}
+@keyframes space-out-right {to {opacity:0;transform:translateX(48px) scale(.985);filter:blur(2px);}}
+@keyframes space-in-right {from {opacity:0;transform:translateX(64px) scale(.985);}}
+@keyframes space-in-left {from {opacity:0;transform:translateX(-64px) scale(.985);}}
+/* запасной вариант для браузеров без переходов между страницами */
+.space-leaving.leave-left :is(.crm-workspace, .msg-workspace) {animation:.3s cubic-bezier(.4,0,.2,1) both space-out-left;}
+.space-leaving.leave-right :is(.crm-workspace, .msg-workspace) {animation:.3s cubic-bezier(.4,0,.2,1) both space-out-right;}
+.space-enter-right :is(.crm-workspace, .msg-workspace) {animation:.46s cubic-bezier(.2,.85,.25,1) both space-in-right;}
+.space-enter-left :is(.crm-workspace, .msg-workspace) {animation:.46s cubic-bezier(.2,.85,.25,1) both space-in-left;}
+@media (prefers-reduced-motion: reduce) {
+  .space-thumb {transition:none;}
+}
+/* узкая колонка мессенджера на планшете — кнопки друг под другом, только значки */
+@media (min-width:701px) and (max-width:1080px) {
+  .msg-rail .space-switch {grid-template-columns:1fr;}
+  .msg-rail .space-switch a > span:not(.hub-count) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+  .msg-rail .space-thumb {width:calc(100% - 8px);height:calc(50% - 4px);bottom:auto;}
+  .msg-rail .space-switch[data-active=chat] .space-thumb {transform:translateY(100%);}
+}
+@media (max-width:920px) {.crm-sidebar .space-switch {grid-column:1 / -1;margin:8px 0 0;}}
