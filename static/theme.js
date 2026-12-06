@@ -3,12 +3,12 @@
   const key = 'tochka-rosta.appearance.v1';
   const system = window.matchMedia('(prefers-color-scheme: dark)');
   const root = document.documentElement;
-  const defaults = {style:'platform', theme:'system', glass:false, accent:'brand', wallpaper:'default', veil:50, transparency:55};
+  const defaults = {style:'classic', theme:'light', glass:false, accent:'brand', wallpaper:'default', veil:50, transparency:55};
   const percent = (value, fallback) => Number.isFinite(value) ? Math.min(100, Math.max(0, Math.round(value))) : fallback;
   function normalize(raw) {
     const v = raw || {};
     return {
-      style:v.style === 'school' ? 'school' : 'platform',
+      style:['classic','school','platform'].includes(v.style) ? v.style : defaults.style, rev:2,
       theme:['light','dark','system'].includes(v.theme) ? v.theme : defaults.theme,
       glass:v.glass === true,
       accent:/^#[0-9a-f]{6}$/i.test(v.accent) ? v.accent.toLowerCase() : defaults.accent,
@@ -19,7 +19,12 @@
   function read() {
     try {
       const saved = localStorage.getItem(key);
-      if (saved) return normalize(JSON.parse(saved));
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        // Однократно переводим старое «Платформа» по умолчанию на классический стиль центра.
+        if (parsed && parsed.rev !== 2 && parsed.style !== 'school') parsed.style = 'classic';
+        return normalize(parsed);
+      }
       return normalize({theme:localStorage.getItem('tochka-rosta.theme'), glass:localStorage.getItem('tochka-rosta.glass') === 'on'});
     } catch { return {...defaults}; }
   }

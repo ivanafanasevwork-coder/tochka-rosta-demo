@@ -5,7 +5,7 @@
   const root = document.documentElement;
   const presets = {default:'Фирменный', forest:'Туманный лес', lake:'Горное озеро', coast:'Морской закат'};
   const colors = {brand:'Фирменный', '#2878bd':'Лазурь', '#765cc3':'Ирис', '#b86337':'Терракота', '#b14976':'Пион'};
-  const swatchColor = value => value === 'brand' ? (app.value.style === 'school' ? '#89c765' : '#378363') : value;
+  const swatchColor = value => value === 'brand' ? (app.value.style !== 'platform' ? '#89c765' : '#378363') : value;
   let database;
   function openLibrary() {
     if (!database) {
@@ -87,6 +87,7 @@
       </figure>
       <div class="ap-controls">
         <fieldset><legend>Стиль интерфейса</legend><div class="ap-styles">
+          ${choice('style','classic','Классика','<i class="ap-style-classic" aria-hidden="true"></i>Классика')}
           ${choice('style','platform','Платформа','<i class="ap-style-platform" aria-hidden="true"></i>Платформа')}
           ${choice('style','school','Сайт центра','<i class="ap-style-school" aria-hidden="true"></i>Сайт центра')}
         </div></fieldset>

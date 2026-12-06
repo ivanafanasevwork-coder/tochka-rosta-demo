@@ -1,0 +1,142 @@
+/* Стиль «Классика Точки Роста»: CRM в оформлении первой админки (белая шапка, кнопки-таблетки, зелёный #89c765). */
+:root[data-design="classic"] .crm-page {
+  --dark: #061001; --dark-2: #14240c;
+  --green: #89c765; --green-h: #76b552; --green-d: #4e8a2c; --green-bg: #eef7e8; --on-green: #fff;
+  --bg: #f4f5f2; --surface: #fff; --inset: #f7f8f5; --text: #222; --muted: #6d7268; --line: #e4e6e0; --edge: #b9bfb3;
+  --shadow: 0 2px 14px rgb(6 16 1 / 5%); --ring: #4e8a2c;
+  --track: #e7ece2; --accent-bar: #89c765; --radius: 18px;
+  --band: #fff; --pill: #fff;
+  background: var(--bg); color: var(--text);
+}
+:root[data-design="classic"][data-theme="dark"] .crm-page {
+  --dark: #020600; --dark-2: #1b2e12;
+  --green: #89c765; --green-h: #9ed47f; --green-d: #a6dc86; --green-bg: #1e2e17; --on-green: #0b1a05;
+  --bg: #0d1409; --surface: #151f10; --inset: #10190c; --text: #e8eee3; --muted: #a3ae9c; --line: #2a3824; --edge: #4c5c43;
+  --shadow: 0 2px 14px rgb(0 0 0 / 30%); --ring: #a6dc86;
+  --track: #26351f; --band: #151f10; --pill: #151f10;
+}
+
+/* Раскладка: шапка с логотипом и поиском, ниже строка разделов, ниже контент. */
+:root[data-design="classic"] .crm-page .crm-frame {
+  display: grid; position: relative; isolation: isolate; min-height: 100vh; align-items: center;
+  grid-template-columns: minmax(20px, 1fr) auto minmax(0, 1040px) auto minmax(20px, 1fr);
+  grid-template-rows: auto auto 1fr; column-gap: 20px;
+}
+:root[data-design="classic"] .crm-page .crm-frame::before {
+  content: ""; grid-area: 1 / 1 / 2 / -1; align-self: stretch; z-index: -1;
+  background: var(--band); border-bottom: 5px solid var(--dark); box-shadow: 0 2px 14px rgb(6 16 1 / 6%);
+}
+:root[data-design="classic"] .crm-page :is(.crm-sidebar, .crm-workspace) { display: contents; }
+
+:root[data-design="classic"] .crm-page .crm-brand {
+  grid-area: 1 / 2; display: flex; align-items: center; gap: 16px; min-height: 0; padding: 10px 0; border: 0;
+}
+:root[data-design="classic"] .crm-page .crm-brand img { width: auto; height: 62px; display: block; filter: none; }
+:root[data-design="classic"][data-theme="dark"] .crm-page .crm-brand img { filter: brightness(0) invert(.94); }
+:root[data-design="classic"] .crm-page .crm-brand span {
+  border: 0; padding: 6px 14px; border-radius: 250px; background: var(--dark); color: #fff;
+  font: 700 13px/1.2 Montserrat, Inter, sans-serif; letter-spacing: .6px; text-transform: uppercase;
+}
+:root[data-design="classic"][data-theme="dark"] .crm-page .crm-brand span { background: var(--green); color: var(--on-green); }
+
+:root[data-design="classic"] .crm-page .crm-topbar {
+  grid-area: 1 / 3; contain: inline-size; justify-content: flex-end; min-height: 0; padding: 10px 0; gap: 18px; align-items: center;
+  background: transparent; border: 0; box-shadow: none; backdrop-filter: none;
+}
+:root[data-design="classic"] .crm-page .crm-search { max-width: 460px; }
+:root[data-design="classic"] .crm-page .crm-search input { border-radius: 250px; background: var(--inset); border-color: var(--line); min-height: 42px; }
+:root[data-design="classic"] .crm-page .crm-identity { border-left-color: var(--line); }
+:root[data-design="classic"] .crm-page #crmAvatar { background: var(--green); color: var(--on-green); }
+:root[data-design="classic"] .crm-page .crm-logout { border-radius: 50%; }
+
+/* Разделы — кнопки-таблетки, как в первой админке. */
+:root[data-design="classic"] .crm-page .crm-nav {
+  grid-area: 2 / 2 / 3 / 5; contain: inline-size; max-width: none; display: flex; flex-wrap: wrap; gap: 7px; padding: 24px 0 0; margin: 0; width: auto; overflow: visible;
+}
+:root[data-design="classic"] .crm-page .crm-nav .nav-group { display: contents; }
+:root[data-design="classic"] .crm-page .crm-nav .nav-caption { display: none; }
+:root[data-design="classic"] .crm-page .crm-nav :is(button, a[data-messenger-link]) {
+  display: inline-flex; align-items: center; gap: 7px; width: auto; min-height: 0; margin: 0;
+  padding: 10px 17px; border: 0; border-radius: 250px; text-decoration: none;
+  background: var(--pill); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--line);
+  font: 500 14px/1.2 Montserrat, Inter, sans-serif;
+}
+:root[data-design="classic"] .crm-page .crm-nav :is(button, a[data-messenger-link]):hover { background: var(--pill); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--green); }
+:root[data-design="classic"] .crm-page .crm-nav button.active { background: var(--green); color: var(--on-green); box-shadow: none; font-weight: 600; }
+:root[data-design="classic"] .crm-page .crm-nav .crm-icon,
+:root[data-design="classic"] .crm-page .crm-nav a[data-messenger-link] > svg { display: none; }
+:root[data-design="classic"] .crm-page .crm-nav .hub-count { background: var(--dark); color: #fff; border-radius: 250px; padding: 1px 7px; font-size: 11px; }
+
+:root[data-design="classic"] .crm-page .crm-support {
+  grid-area: 1 / 4; align-self: center; display: flex; gap: 6px; margin: 0; padding: 0 0 0 14px; border: 0; border-left: 1px solid var(--line);
+}
+:root[data-design="classic"] .crm-page .crm-support button {
+  position: relative; display: grid; place-items: center; width: 38px; height: 38px; min-height: 0; padding: 0;
+  border: 0; border-radius: 50%; background: var(--pill); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--line);
+}
+:root[data-design="classic"] .crm-page .crm-support button:hover:not(:disabled) { background: var(--pill); box-shadow: inset 0 0 0 1.5px var(--green); color: var(--green-d); }
+:root[data-design="classic"] .crm-page .crm-support .crm-icon { color: currentColor; }
+:root[data-design="classic"] .crm-page .crm-support button span {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+/* Контент. */
+:root[data-design="classic"] .crm-page .crm-workspace main {
+  grid-area: 3 / 2 / 4 / 5; contain: inline-size; align-self: start; width: auto; max-width: none; padding: 24px 0 48px; margin: 0;
+}
+:root[data-design="classic"] .crm-page main h2,
+:root[data-design="classic"] .crm-page .crm-workspace main h2 {
+  font: 800 24px/1.25 Montserrat, Inter, sans-serif; text-transform: uppercase; letter-spacing: .3px;
+}
+:root[data-design="classic"] .crm-page .crm-workspace .card { border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); border: 0; }
+:root[data-design="classic"] .crm-page th { background: var(--dark-2); color: #fff; }
+
+/* Сводка. */
+:root[data-design="classic"] .crm-page .crm-hero {
+  border: 0; border-radius: var(--radius); color: #fff; padding: 32px 36px;
+  background: radial-gradient(circle at 88% 20%, rgb(137 199 101 / 28%), transparent 42%), linear-gradient(110deg, #061001 30%, #14240c);
+  box-shadow: 0 8px 30px rgb(6 16 1 / 14%);
+}
+:root[data-design="classic"] .crm-page .crm-hero::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: var(--green);
+}
+:root[data-design="classic"] .crm-page .crm-hero h1 {
+  font: 800 clamp(28px, 3vw, 42px)/1.1 Montserrat, Inter, sans-serif; text-transform: uppercase; letter-spacing: .3px; margin: 16px 0 8px;
+}
+:root[data-design="classic"] .crm-page .crm-hero p { color: #cfd8c8; font-size: 15px; }
+:root[data-design="classic"] .crm-page .crm-date { color: var(--green); font-family: Montserrat, Inter, sans-serif; font-weight: 600; }
+:root[data-design="classic"] .crm-page .crm-hero-art { background-image: radial-gradient(circle, rgb(137 199 101 / 30%) 1px, transparent 1.3px); }
+:root[data-design="classic"] .crm-page .crm-hero-art i { border-color: rgb(137 199 101 / 26%); }
+:root[data-design="classic"] .crm-page .crm-add {
+  border-radius: 250px; padding: 12px 24px; background: var(--green); color: #fff; font: 600 14px/1.3 Montserrat, Inter, sans-serif;
+}
+:root[data-design="classic"] .crm-page .crm-add:hover { background: #76b552; }
+
+:root[data-design="classic"] .crm-page :is(.crm-metric, .crm-panel) { border: 0; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+:root[data-design="classic"] .crm-page .crm-metric { padding: 20px 24px; }
+:root[data-design="classic"] .crm-page .crm-metric-icon { border-radius: 50%; background: var(--green-bg); color: var(--green-d); }
+:root[data-design="classic"] .crm-page .crm-metric b { font: 800 30px/1.15 Montserrat, Inter, sans-serif; letter-spacing: -.02em; }
+:root[data-design="classic"] .crm-page .crm-panel { padding: 22px 24px; }
+:root[data-design="classic"] .crm-page .crm-workspace .crm-panel h2 { font-size: 18px; letter-spacing: .3px; }
+:root[data-design="classic"] .crm-page .crm-panel-head button { border: 0; border-radius: 50%; padding: 7px; background: var(--green-bg); color: var(--green-d); }
+:root[data-design="classic"] .crm-page .crm-panel-head button:hover { background: var(--green); color: var(--on-green); }
+:root[data-design="classic"] .crm-page .crm-debt-total { border-left-color: var(--orange, #d9822b); border-radius: 4px 14px 14px 4px; }
+
+/* Сегменты «Взрослые / Дети» — тоже таблетки. */
+:root[data-design="classic"] .crm-page .client-segments button { border-radius: 250px; }
+:root[data-design="classic"] .crm-page .client-segments button[aria-pressed="true"] { background: var(--dark-2); color: #fff; }
+
+@media (max-width: 920px) {
+  :root[data-design="classic"] .crm-page .crm-frame { grid-template-columns: 14px auto minmax(0, 1fr) auto 14px; column-gap: 10px; grid-template-rows: auto auto auto 1fr; }
+  :root[data-design="classic"] .crm-page .crm-frame::before { grid-area: 1 / 1 / 3 / -1; }
+  :root[data-design="classic"] .crm-page .crm-brand { grid-area: 1 / 2 / 2 / 4; padding-bottom: 0; }
+  :root[data-design="classic"] .crm-page .crm-brand img { height: 48px; }
+  :root[data-design="classic"] .crm-page .crm-support { grid-area: 1 / 4; align-self: center; padding: 10px 0 0; border: 0; }
+  :root[data-design="classic"] .crm-page .crm-support button { width: 38px; height: 38px; }
+  :root[data-design="classic"] .crm-page .crm-topbar { grid-area: 2 / 2 / 3 / 5; flex-wrap: wrap; }
+  :root[data-design="classic"] .crm-page .crm-search { margin-left: 0; max-width: none; }
+  :root[data-design="classic"] .crm-page .crm-nav { grid-area: 3 / 2 / 4 / 5; flex-wrap: nowrap; overflow-x: auto; padding: 16px 0 4px; scrollbar-width: thin; }
+  :root[data-design="classic"] .crm-page .crm-nav :is(button, a[data-messenger-link]) { flex: none; padding: 9px 16px; font-size: 14px; }
+  :root[data-design="classic"] .crm-page .crm-workspace main { grid-area: 4 / 2 / 5 / 5; padding-top: 16px; }
+  :root[data-design="classic"] .crm-page .crm-hero { padding: 22px; }
+}
