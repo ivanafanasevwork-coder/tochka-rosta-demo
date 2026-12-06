@@ -92,18 +92,21 @@ nav:not(.crm-nav):not(.space-switch) a[data-messenger-link] {display:inline-flex
 @keyframes space-in-right {from {opacity:0;transform:translateX(64px) scale(.985);}}
 @keyframes space-in-left {from {opacity:0;transform:translateX(-64px) scale(.985);}}
 /* запасной вариант для браузеров без переходов между страницами */
-.space-leaving.leave-left :is(.crm-workspace, .msg-workspace) {animation:.3s cubic-bezier(.4,0,.2,1) both space-out-left;}
-.space-leaving.leave-right :is(.crm-workspace, .msg-workspace) {animation:.3s cubic-bezier(.4,0,.2,1) both space-out-right;}
-.space-enter-right :is(.crm-workspace, .msg-workspace) {animation:.46s cubic-bezier(.2,.85,.25,1) both space-in-right;}
-.space-enter-left :is(.crm-workspace, .msg-workspace) {animation:.46s cubic-bezier(.2,.85,.25,1) both space-in-left;}
+.space-leaving.leave-left :is(.crm-workspace, .msg-workspace) > main {animation:.3s cubic-bezier(.4,0,.2,1) both space-out-left;}
+.space-leaving.leave-right :is(.crm-workspace, .msg-workspace) > main {animation:.3s cubic-bezier(.4,0,.2,1) both space-out-right;}
+.space-enter-right :is(.crm-workspace, .msg-workspace) > main {animation:.46s cubic-bezier(.2,.85,.25,1) both space-in-right;}
+.space-enter-left :is(.crm-workspace, .msg-workspace) > main {animation:.46s cubic-bezier(.2,.85,.25,1) both space-in-left;}
 @media (prefers-reduced-motion: reduce) {
   .space-thumb {transition:none;}
 }
 /* узкая колонка мессенджера на планшете — кнопки друг под другом, только значки */
-@media (min-width:701px) and (max-width:1080px) {
+@media (min-width:701px) and (max-width:920px) {
   .msg-rail .space-switch {grid-template-columns:1fr;}
   .msg-rail .space-switch a > span:not(.hub-count) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
   .msg-rail .space-thumb {width:calc(100% - 8px);height:calc(50% - 4px);bottom:auto;}
   .msg-rail .space-switch[data-active=chat] .space-thumb {transform:translateY(100%);}
 }
 @media (max-width:920px) {.crm-sidebar .space-switch {grid-column:1 / -1;margin:8px 0 0;}}
+
+/* место под колокольчик, пока он не подгрузился, — шапка не сдвигается */
+.hub-bell-slot {display:inline-block;flex:none;width:38px;height:38px;}

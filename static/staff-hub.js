@@ -94,6 +94,7 @@ const StaffHub = (() => {
     if(!anchor)return;
     const node=document.createElement('div'); node.className='hub-notifications';
     node.innerHTML='<button class="hub-bell" type="button" aria-label="Уведомления" aria-expanded="false" aria-controls="staffNotifications">'+bell+'<span class="hub-count" data-unread-count hidden></span></button><section class="hub-panel" id="staffNotifications" aria-label="Уведомления" hidden><h2>Уведомления</h2><div data-notices>Загрузка…</div></section>';
+    document.querySelector('.hub-bell-slot')?.remove();
     anchor.before(node); trigger=node.querySelector('button'); panel=node.querySelector('section'); entries=node.querySelector('[data-notices]');
     trigger.onclick=()=>{showPanel(panel.hidden);if(!panel.hidden)refresh();};
     document.addEventListener('click',e=>{if(!node.contains(e.target) || e.target.closest('[data-room-link]'))showPanel(false);});

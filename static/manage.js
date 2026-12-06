@@ -235,6 +235,10 @@ function bindForm(id, path, done, transform = d => d) {
     else await safe(sections[firstTab])();
     const clientMatch = location.hash.match(/^#client-(\d+)$/);
     if (clientMatch && crmCan('clients')) { showTab('clients'); await openClient(Number(clientMatch[1])); }
-    else await enableCabinetTour(me);
+    else {
+      await enableCabinetTour(me);
+      // «Обучение со стрелками» из колонки мессенджера
+      if (location.hash === '#tour') { history.replaceState(null, '', location.pathname + location.search); document.getElementById('startCrmTour')?.click(); }
+    }
   } catch (e) { toast(e.message, true); }
 })();

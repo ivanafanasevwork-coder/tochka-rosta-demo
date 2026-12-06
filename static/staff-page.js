@@ -43,6 +43,7 @@ function setupMessengerCabinet(me) {
     a.hidden=teacher ? a.dataset.cabinetRole!=='teacher' :
       a.dataset.cabinetRole!=='manage' || !staffHasAccess(me,a.dataset.section);
   });
+  rail.querySelectorAll('[data-start-tour]').forEach(a=>{a.hidden=teacher;});
   document.querySelectorAll('[data-cabinet-label]').forEach(el=>{el.textContent=teacher?'Кабинет':'CRM';});
   document.querySelector('[data-msg-role]').textContent=me.job_title || me.role_label;
   document.getElementById('userName').textContent=me.full_name || me.short_name;
@@ -59,9 +60,6 @@ function setupMessengerCabinet(me) {
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape' && rail.classList.contains('is-open')){showNav(false);toggle.focus();}
   });
-  const localClock = new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'});
-  const tick=()=>{document.querySelector('[data-msg-clock]').textContent=localClock.format(new Date());};
-  tick();setInterval(tick,30000);
 }
 (async()=>{
   try {
