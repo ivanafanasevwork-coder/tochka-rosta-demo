@@ -136,3 +136,47 @@
 .msg-navigation .nav-group + .nav-group {margin-top:14px;}
 .msg-navigation .nav-group:not(:has(a:not([hidden]))) {display:none;}
 @media(min-width:701px) and (max-width:1080px){.msg-navigation .nav-caption {display:none;}}
+
+/* Composer and shared conversation controls */
+#messenger .compose-actions {display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:5px;}
+#messenger .compose-actions button,.chat-task button {display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--text);font:inherit;font-size:12px;padding:4px 8px;border-radius:8px;cursor:pointer;}
+#messenger .compose-actions button:is(:hover,:focus-visible,[aria-expanded=true],[aria-pressed=true]),.chat-task button {background:var(--green-bg);color:var(--green-d);}
+#messenger [data-preview-pane] {max-height:90px;overflow:auto;white-space:pre-wrap;margin:5px 0;padding:8px 12px;border-left:3px solid var(--green);background:var(--inset);border-radius:5px;}
+#messenger .compose-actions[hidden],#messenger [data-preview-pane][hidden],.chat-action-dialog [hidden] {display:none;}
+#messenger .emoji-grid {z-index:8;display:block;width:min(265px,70vw);max-height:min(330px,45dvh);overflow:auto;padding:10px;background:var(--surface);}
+#messenger .emoji-grid small {display:block;color:var(--muted);padding:2px 4px;font-size:12px;}
+#messenger .emoji-grid section>div {display:grid;grid-template-columns:repeat(7,1fr);margin:3px 0 7px;}
+#messenger .emoji-grid button {width:100%;padding:0;background:transparent;border:0;font:21px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;}
+#messenger .emoji-grid button:is(:hover,:focus-visible) {background:var(--inset);}
+#messenger .chat-task {display:grid;gap:5px;white-space:normal;border-left:3px solid var(--green);padding:2px 0 2px 10px;}
+#messenger .chat-task strong {white-space:pre-wrap;}
+#messenger .chat-task span,#messenger .chat-task small {font-size:12px;}
+#messenger .chat-task button {justify-self:start;background:var(--surface);color:var(--text);}
+#messenger .chat-file audio {max-width:100%;width:245px;display:block;}
+.chat-action-dialog {width:min(410px,calc(100vw - 24px));max-height:88dvh;overflow:auto;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:18px;padding:20px;box-shadow:var(--shadow);}
+.chat-action-dialog::backdrop {background:rgb(8 20 33 / .55);}
+.chat-action-dialog form,.chat-action-dialog label {display:grid;gap:8px;}
+.chat-action-dialog form {gap:16px;}
+.chat-action-dialog header,.chat-action-dialog footer,.chat-action-dialog .voice-line {position:static;display:flex;align-items:center;justify-content:space-between;gap:10px;background:transparent;padding:0;color:inherit;border:0;}
+.chat-action-dialog h2 {margin:0;font-size:20px;}
+.chat-action-dialog [data-close] {background:var(--inset);color:var(--text);padding:3px 9px;font-size:18px;border-radius:8px;}
+.chat-action-dialog :is(input,textarea,select,audio) {box-sizing:border-box;width:100%;min-width:0;}
+.chat-action-dialog [role=status]:empty {display:none;}
+.chat-action-dialog .voice-line strong {font-size:24px;font-variant-numeric:tabular-nums;}
+#messenger .chat-divider {display:none;}
+@media(min-width:701px) {
+ #messenger .chat-shell {grid-template-columns:var(--contacts-width,clamp(210px,26%,365px)) minmax(0,1fr);}
+ #messenger .chat-sidebar {position:relative;display:flex;flex-direction:column;overflow:hidden;}
+ #messenger .chat-divider {display:block;position:absolute;z-index:2;right:0;inset-block:0;width:8px;cursor:col-resize;touch-action:none;}
+ #messenger .chat-divider:is(:hover,:focus-visible,:active) {background:var(--green-bg);border-right:2px solid var(--green);}
+}
+@media(max-width:700px) {
+ #messenger .chat-thread {touch-action:pan-y;}
+}
+
+@media(max-width:700px) and (prefers-reduced-motion:no-preference) {
+ #messenger.chat-list-open .chat-sidebar {animation:chat-list-in .18s ease-out;}
+ #messenger:not(.chat-list-open) .chat-discussion {animation:chat-room-in .18s ease-out;}
+ @keyframes chat-list-in {from {opacity:.7;transform:translateX(-20px);}}
+ @keyframes chat-room-in {from {opacity:.7;transform:translateX(20px);}}
+}

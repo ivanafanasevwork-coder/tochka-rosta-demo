@@ -1645,12 +1645,13 @@
   function visibleMessage(msg,me) {
     const cl=msg.client && get('clients',msg.client);
     return {id:msg.id,sender:msg.sender,name:fullName(get('users',msg.sender)),mine:me.id===msg.sender,text:msg.text,deleted:msg.deleted,at:msg.at,
+      formatted:!!msg.formatted,task:msg.deleted?null:msg.task || null,
       client:!cl?null:canShare(me)?{id:cl.id,name:clName(cl)}:{restricted:true},
       files:(msg.files || []).map(({id,name,size,kind})=>({id,name,size,kind})),
       reactions:Object.entries(msg.reactions).filter(([,ids])=>ids.length).map(([emoji,ids])=>({emoji,count:ids.length,mine:ids.includes(me.id)}))};
   }
-  const chatExt = 'jpg jpeg png webp heic gif mp4 mov webm m4v pdf doc docx odt rtf txt xls xlsx ods csv ppt pptx odp'.split(' ');
-  const previewTypes={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',
+  const chatExt = 'weba oga m4a jpg jpeg png webp heic gif mp4 mov webm m4v pdf doc docx odt rtf txt xls xlsx ods csv ppt pptx odp'.split(' ');
+  const previewTypes={weba:'audio/webm',oga:'audio/ogg',m4a:'audio/mp4',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',
     mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',webm:'video/webm'};
   const mediaDatabase='tochka-work-files:'+DB_KEY;
   let mediaConnection;
@@ -1695,8 +1696,11 @@
     needStaff(me);const msg=db.chatMessages.find(m=>!m.deleted && m.files?.some(f=>f.id===+id));if(!msg)throw notFound();
     roomMember(me,msg.chat);return readMedia(msg.files.find(f=>f.id===+id).storageKey);
   });
-  const tagsUser=(text,username)=>(text.match(/(?:^|\s)[@+][\p{L}\p{N}_.@+-]+/gu)||[])
+  function tagsUser(message,username){
+    const text=message.formatted?message.text.replace(/(\*\*|__|~~|`)([\s\S]+?)\1/g,(_,mark,body)=>mark==='`'?' ':' '+body+' '):message.text;
+    return (text.match(/(?:^|\s)[@+][\p{L}\p{N}_.@+-]+/gu)||[])
     .some(t=>t.trim().slice(1).replace(/\.$/,'').toLowerCase()===username.toLowerCase());
+  }
   route('GET','chat/notifications',me=>{
     needStaff(me);const items=[];
     for(const r of db.chats.filter(r=>r.members.includes(me.id))){
@@ -1704,7 +1708,7 @@
       if(!unseen.length)continue;
       const m=unseen.at(-1),u=get('users',m.sender);
       items.push({room:r.id,title:r.group?r.title:fullName(u),sender:shortName(u),latest:m.id,at:m.at,unread:unseen.length,
-        mentions:unseen.filter(m=>tagsUser(m.text,me.username)).length});
+        mentions:unseen.filter(m=>m.task?.assignee===me.id || tagsUser(m,me.username)).length});
     }
     items.sort((a,b)=>b.latest-a.latest);
     return {items,unread:items.reduce((n,i)=>n+i.unread,0),mentions:items.reduce((n,i)=>n+i.mentions,0)};
@@ -1718,7 +1722,7 @@
       const preview=last?{text:last.deleted?'Сообщение удалено':last.text.slice(0,160) || (last.client?'Карточка клиента':'Вложение'),
         at:last.at,author:shortName(get('users',last.sender)),mine:last.sender===me.id}:null;
       return {preview,id:r.id,title:r.group?r.title:fullName(get('users',r.members.find(i=>i!==me.id))),group:r.group,members:r.members.map(id=>workPerson(get('users',id))),
-        mentioned:msgs.some(m=>m.id>(r.read[me.id]||0) && !m.deleted && m.sender!==me.id && (m.text.match(/(?:^|\s)[@+][\p{L}\p{N}_.@+-]+/gu)||[]).some(t=>t.trim().slice(1).replace(/\.$/,'').toLowerCase()===me.username.toLowerCase())),
+        mentioned:msgs.some(m=>m.id>(r.read[me.id]||0) && !m.deleted && m.sender!==me.id && (m.task?.assignee===me.id || tagsUser(m,me.username))),
         latest:msgs.at(-1)?.id || 0,unread:msgs.filter(m=>m.id>(r.read[me.id]||0) && m.sender!==me.id && !m.deleted).length};
     }).sort((a,b)=>b.latest-a.latest || b.id-a.id);
   });
@@ -1750,6 +1754,13 @@
     if(existing)return visibleMessage(existing,me);
     if(files.length>10 || files.some(f=>!(f instanceof File) || !f.size || !chatExt.includes(f.name.split('.').pop().toLowerCase())) ||
        files.reduce((n,f)=>n+f.size,0)>200*1024**2)throw bad('Проверьте формат, число и размер вложений.');
+    let task=null;
+    if(d.task_assignee!=null){
+      const assignee=Number(d.task_assignee),due=d.task_due || null;
+      if(!text || !r.members.includes(assignee) || !workStaff(get('users',assignee)))throw bad('Проверьте задачу и исполнителя.');
+      if(due && (!/^\d{4}-\d{2}-\d{2}$/.test(due) || !Number.isFinite(Date.parse(due)) || new Date(due).toISOString().slice(0,10)!==due))throw bad('Проверьте срок.');
+      task={assignee,due,done:false};
+    }
     const records=files.map(f=>{
       const ext=f.name.split('.').pop().toLowerCase(),type=previewTypes[ext] || 'application/octet-stream';
       db.seq.chatFile=(db.seq.chatFile || 0)+1;
@@ -1757,7 +1768,7 @@
         kind:previewTypes[ext]?type.split('/')[0]:'document'};
     });
     if(files.length)await storeMedia(changes,records.map((v,i)=>[v.storageKey,files[i].slice(0,files[i].size,v.type)]));
-    const msg=insert('chatMessages',{chat:r.id,sender:me.id,nonce:d.nonce,text,client,files:records,at:iso(now()),reactions:{},deleted:false});
+    const msg=insert('chatMessages',{chat:r.id,sender:me.id,nonce:d.nonce,text,client,task,formatted:d.formatted===true || d.formatted==='true',files:records,at:iso(now()),reactions:{},deleted:false});
     return [201,visibleMessage(msg,me)];
   });
   route('POST','chat/rooms/:id/read',(me,d,q,id)=>{
@@ -1771,7 +1782,12 @@
     Object.assign(m,{deleted:true,text:'',client:null,files:[],reactions:{}});return {ok:true};
   });
   route('PATCH','chat/messages/:id',(me,d,q,id)=>{
-    const m=ownRoomMessage(me,id);if(m.deleted || !['👍','❤️','🔥','🎉','✅','👀'].includes(d.emoji))throw bad('Реакция недоступна.');
+    const m=ownRoomMessage(me,id);if(!m.deleted && 'task_done' in d){
+      if(!m.task || ![m.sender,m.task.assignee].includes(me.id))throw denied();
+      if(typeof d.task_done!=='boolean')throw bad('Проверьте статус.');
+      m.task.done=d.task_done;return {ok:true};
+    }
+    if(m.deleted || !['👍','❤️','🔥','🎉','✅','👀'].includes(d.emoji))throw bad('Реакция недоступна.');
     const ids=new Set(m.reactions[d.emoji]||[]);if(d.active)ids.add(me.id);else ids.delete(me.id);m.reactions[d.emoji]=[...ids];return {ok:true};
   });
 
