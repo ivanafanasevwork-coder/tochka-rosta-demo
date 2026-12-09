@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вход — Учебный центр «Точка Роста»</title>
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/glass.css">
+  <link rel="stylesheet" href="/static/appearance.css">
+  <script defer src="/static/appearance.js"></script>
+</head>
+<body class="login-page">
+  <form class="login-card" id="loginForm">
+    <div class="login-brand"><img class="login-logo" src="/static/logo.png" alt="Учебный центр «Точка Роста»"></div>
+    <div class="appearance-tools"><div class="theme-picker" role="group" aria-label="Тема оформления">
+        <button type="button" data-theme-choice="light" title="Светлая тема"><span aria-hidden="true">☼</span> Светлая</button>
+        <button type="button" data-theme-choice="dark" title="Тёмная тема"><span aria-hidden="true">☾</span> Тёмная</button>
+      </div>
+      <button class="material-switch" type="button" role="switch" aria-checked="false" data-glass-toggle title="Стеклянное оформление"><span class="material-track" aria-hidden="true"></span>Стекло</button>
+      <button class="appearance-trigger" type="button" data-open-appearance aria-haspopup="dialog" aria-controls="appearanceDialog" title="Настройки внешнего вида" aria-label="Настройки внешнего вида"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 6h7m4 0h7M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="12" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button>
+    </div>
+    <h1>Вход в кабинет</h1>
+    <p class="sub">Учебная платформа центра «Точка Роста»</p>
+
+    <label for="login">Логин</label>
+    <input id="login" autocomplete="username" required>
+
+    <label for="password">Пароль</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+
+    <button type="submit">Войти <span aria-hidden="true">→</span></button>
+    <div class="error" id="error"></div>
+    <button type="button" class="secondary help-trigger" data-guide="index" aria-haspopup="dialog" aria-controls="platformGuide">Помощь и обучение</button>
+  </form>
+
+  <script src="/static/api.js"></script>
+  <script src="/static/guide.js"></script>
+  <script>
+    (async () => {
+      await api('auth/csrf');
+      // Уже вошли — сразу в свой кабинет
+      const r = await fetch('/api/auth/me', { credentials: 'same-origin' });
+      if (r.ok) { const me = await r.json(); location.href = HOME[me.role]; }
+    })();
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const error = document.getElementById('error');
+      error.textContent = '';
+      try {
+        const me = await api('auth/login', { method: 'POST', body: {
+          username: document.getElementById('login').value,
+          password: document.getElementById('password').value,
+        } });
+        location.href = HOME[me.role];
+      } catch (err) {
+        error.textContent = /throttled|запрос был проигнорирован/i.test(err.message)
+          ? 'Слишком много попыток. Подождите минуту и попробуйте снова' : err.message;
+      }
+    });
+  </script>
+</body>
+</html>

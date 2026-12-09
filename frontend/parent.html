@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Кабинет родителя — «Точка Роста»</title>
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/appearance.css">
+  <link rel="stylesheet" href="/static/studio-chat.css">
+  <link rel="stylesheet" href="/static/messenger.css">
+  <link rel="stylesheet" href="/static/client.css">
+  <script defer src="/static/appearance.js"></script>
+</head>
+<body class="client-app">
+  <header class="c-top">
+    <a class="c-brand" href="/parent/" aria-label="Главная кабинета">
+      <span class="c-logo"><img src="/static/logo.png" alt=""></span>
+      <span><b>Точка Роста</b><small>Образовательная платформа</small></span>
+    </a>
+    <span class="c-actions"><span class="bell-slot" id="bellSlot"></span>
+    <button type="button" class="c-me" data-go="profile" aria-label="Профиль"><span id="meInitials" aria-hidden="true"></span></button></span>
+  </header>
+
+  <nav class="c-tabbar c-three" aria-label="Разделы кабинета">
+    <button data-tab="home" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7V20a.5.5 0 0 1-.5.5h-5v-6h-6v6H4a.5.5 0 0 1-.5-.5z"/></svg><span>Обучение</span></button>
+    <button data-tab="messenger" data-messenger-link><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.3 7.6L3.5 20.5l1.4-4.4a8.5 8.5 0 1 1 15.6-4.6z"/></svg><span>Сообщения</span><i class="c-dot" id="msgDot" hidden></i></button>
+    <button data-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20.5c1.2-4 4.2-6 8-6s6.8 2 8 6"/></svg><span>Профиль</span></button>
+  </nav>
+
+  <main class="c-main">
+    <section class="tab active" id="home">
+      <h1 class="c-h1">Обучение детей</h1>
+      <div id="parentSelector" hidden>
+        <label for="childSelect" class="c-label">Ребёнок</label>
+        <select id="childSelect" class="c-select"></select>
+      </div>
+      <div id="familyContent" aria-live="polite"></div>
+    </section>
+    <section class="tab staff-messenger msg-embed c-messenger" id="messenger" aria-label="Сообщения"></section>
+    <section class="tab" id="profile">
+      <h1 class="c-h1">Профиль</h1>
+      <div class="c-person"><span class="c-avatar" id="profileInitials" aria-hidden="true"></span><div><b id="userName"></b><small id="userLogin"></small></div></div>
+      <div class="c-list">
+        <button type="button" data-go="messenger"><span class="c-ico">✉</span>Написать преподавателю или в центр<i>›</i></button>
+      </div>
+      <h2 class="c-h2">Оформление</h2>
+      <div class="c-list c-theme theme-picker" role="group" aria-label="Тема оформления">
+        <button type="button" data-theme-choice="light">☼ Светлая</button>
+        <button type="button" data-theme-choice="dark">☾ Тёмная</button>
+      </div>
+      <div class="c-list">
+        <button type="button" class="help-trigger" data-guide="parent" aria-haspopup="dialog" aria-controls="platformGuide"><span class="c-ico">i</span>Помощь и обучение<i>›</i></button>
+        <button type="button" id="startCabinetTour" data-tour-launcher disabled><span class="c-ico">➜</span>Экскурсия по кабинету<i>›</i></button>
+        <button type="button" id="logout" class="c-danger"><span class="c-ico">⎋</span>Выйти</button>
+      </div>
+    </section>
+  </main>
+  <script src="/static/api.js"></script>
+  <script src="/static/tour.js"></script>
+  <script src="/static/cabinet-tour.js"></script>
+  <script src="/static/guide.js"></script>
+  <script src="/static/quizzes.js"></script>
+  <script src="/static/staff-hub.js"></script>
+  <script src="/static/chat-tools.js"></script>
+  <script src="/static/staff-chat.js"></script>
+  <script src="/static/control.js"></script>
+  <script src="/static/client.js"></script>
+  <script src="/static/parent.js"></script>
+</body>
+</html>

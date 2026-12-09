@@ -1,0 +1,215 @@
+/* Кабинеты клиентов (ученик, родитель) — светлый «приложенческий» вид по макету «Моё обучение».
+   Стиль CRM (классика, стекло, обои) сюда не переносится: у клиентов только светлая или тёмная тема. */
+:root body.client-app {
+  --c-bg: #ffffff; --c-tile: #f2f2f4; --c-tile-h: #e9e9ec; --c-text: #111214; --c-muted: #6e6e73;
+  --c-line: #e3e3e8; --c-accent: #1f7a4e; --c-accent-h: #18643f; --c-accent-soft: #e2f1e8; --c-on-accent: #fff;
+  --c-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, "Segoe UI", Roboto, Arial, sans-serif;
+  /* переменные общей таблицы стилей, чтобы уроки, тесты и мессенджер выглядели так же */
+  --bg: var(--c-bg); --surface: var(--c-bg); --inset: var(--c-tile); --text: var(--c-text); --muted: var(--c-muted);
+  --line: var(--c-line); --green: var(--c-accent); --green-h: var(--c-accent-h); --green-d: var(--c-accent);
+  --green-bg: var(--c-accent-soft); --on-green: var(--c-on-accent); --ring: var(--c-accent); --shadow: none; --radius: 16px;
+  --tabbar-h: 64px;
+  background: var(--c-bg) !important; color: var(--c-text); font-family: var(--c-font);
+  -webkit-font-smoothing: antialiased; min-height: 100dvh;
+}
+:root[data-theme="dark"] body.client-app {
+  --c-bg: #0e0f11; --c-tile: #1c1d20; --c-tile-h: #25262a; --c-text: #f4f4f6; --c-muted: #9b9ba3;
+  --c-line: #2c2d31; --c-accent: #4cc38a; --c-accent-h: #6fd6a2; --c-accent-soft: #1c3428; --c-on-accent: #07210f;
+  --red: #ff9aa5; --red-bg: #3a2327; --orange: #f4c27f; --orange-bg: #352b1d;
+}
+.client-app :is(h1, h2, h3, button, input, textarea, select) { font-family: var(--c-font); }
+.client-app :focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+
+/* шапка */
+.client-app .c-top {
+  position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: max(10px, env(safe-area-inset-top)) 20px 10px; background: color-mix(in srgb, var(--c-bg) 88%, transparent);
+  backdrop-filter: saturate(1.6) blur(16px); -webkit-backdrop-filter: saturate(1.6) blur(16px);
+  border: 0; border-bottom: 1px solid transparent; box-shadow: none; color: var(--c-text);
+}
+.client-app .c-brand { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; min-width: 0; }
+.client-app .c-logo { width: 46px; height: 46px; border-radius: 13px; background: var(--c-accent-soft); display: grid; place-items: center; overflow: hidden; flex: none; }
+.client-app .c-logo img { width: 40px; height: auto; display: block; }
+.client-app .c-brand b { display: block; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.client-app .c-brand small { display: block; font-size: 13.5px; color: var(--c-muted); }
+.client-app .c-me, .client-app .c-avatar {
+  width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: var(--c-accent); color: var(--c-on-accent); font-size: 14px; font-weight: 700; letter-spacing: .02em;
+}
+.client-app .c-me:hover { background: var(--c-accent-h); }
+
+/* нижнее меню (на телефоне) / верхняя строка (на компьютере) */
+.client-app .c-tabbar {
+  position: fixed; inset: auto 0 0 0; z-index: 40; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0;
+  max-width: none; margin: 0; padding: 6px 6px max(6px, env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--c-bg) 92%, transparent); border-top: 1px solid var(--c-line);
+  backdrop-filter: saturate(1.6) blur(18px); -webkit-backdrop-filter: saturate(1.6) blur(18px);
+}
+.client-app .c-tabbar button {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px; min-height: 52px;
+  border-radius: 12px; background: none; box-shadow: none; color: var(--c-muted); font-size: 12.5px; font-weight: 500;
+}
+.client-app .c-tabbar button:hover { background: none; color: var(--c-text); box-shadow: none; }
+.client-app .c-tabbar button.active { background: none; color: var(--c-accent); font-weight: 600; box-shadow: none; }
+.client-app .c-tabbar svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.client-app .c-tabbar .c-sub { display: none; }
+.client-app .c-dot {
+  position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: #e5484d; color: #fff; font: 700 11px/18px var(--c-font); font-style: normal;
+}
+
+/* содержимое */
+.client-app .c-main { max-width: 760px; margin: 0 auto; padding: 6px 20px calc(var(--tabbar-h) + 34px + env(safe-area-inset-bottom)); }
+.client-app .c-h1 { font-size: 30px; line-height: 1.15; font-weight: 800; letter-spacing: -.025em; margin: 10px 0 18px; }
+.client-app .c-h2 { font-size: 21px; font-weight: 700; letter-spacing: -.015em; margin: 28px 0 12px !important; }
+.client-app main h2 { font-family: var(--c-font); letter-spacing: -.015em; }
+.client-app .c-back { background: none; color: var(--c-accent); padding: 6px 0; font-size: 16px; font-weight: 500; box-shadow: none; }
+.client-app .c-back:hover { background: none; color: var(--c-accent-h); }
+.client-app .card { background: var(--c-tile); border: 0; box-shadow: none; border-radius: 16px; padding: 16px 18px; }
+.client-app .card.empty { color: var(--c-muted); }
+.client-app button.secondary { background: var(--c-tile); box-shadow: none; color: var(--c-text); }
+.client-app button.secondary:hover { background: var(--c-tile-h); box-shadow: none; }
+.client-app .progress { height: 7px; background: var(--c-line); margin: 8px 0 6px; }
+.client-app .meta { color: var(--c-muted); }
+
+/* карточка курса */
+.client-app .c-course {
+  display: grid; grid-template-columns: 132px 1fr; gap: 18px; align-items: center; width: 100%; padding: 0; text-align: left;
+  background: none; color: inherit; border-radius: 16px; box-shadow: none; font-weight: inherit;
+}
+.client-app .c-course:hover { background: none; }
+.client-app .c-course:hover b { color: var(--c-accent); }
+.client-app .c-course-text { display: grid; gap: 2px; min-width: 0; }
+.client-app .c-course-text b { font-size: 21px; line-height: 1.22; font-weight: 700; letter-spacing: -.015em; transition: color .15s; }
+.client-app .c-course-text small { font-size: 15.5px; color: var(--c-muted); }
+.client-app .c-cover {
+  aspect-ratio: 4 / 3.2; border-radius: 16px; display: flex; flex-direction: column; justify-content: space-between; padding: 12px; overflow: hidden;
+  background: radial-gradient(120% 90% at 85% 10%, hsl(var(--hue) 70% 72% / .9), transparent 60%),
+              linear-gradient(140deg, hsl(var(--hue) 46% 38%), hsl(calc(var(--hue) + 40) 50% 24%));
+  color: #fff;
+}
+.client-app .c-cover span { font-size: 30px; font-weight: 800; letter-spacing: -.02em; text-shadow: 0 2px 12px rgb(0 0 0 / .2); }
+.client-app .c-cover small { font-size: 11.5px; font-weight: 600; opacity: .9; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.client-app .c-chips { display: flex; gap: 8px; overflow-x: auto; margin: -6px 0 16px; padding-bottom: 2px; }
+.client-app .c-chips button { flex: none; background: var(--c-tile); color: var(--c-text); padding: 8px 14px; font-size: 14px; font-weight: 600; box-shadow: none; }
+.client-app .c-chips button[aria-pressed="true"] { background: var(--c-text); color: var(--c-bg); }
+
+/* плитки 2 × 2 */
+.client-app .c-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 22px; }
+.client-app .c-tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-height: 138px; padding: 16px 18px; text-align: left;
+  background: var(--c-tile); color: var(--c-text); border-radius: 16px; box-shadow: none; font-weight: inherit;
+}
+.client-app .c-tile:hover { background: var(--c-tile-h); }
+.client-app .c-tile:disabled { background: var(--c-tile); color: var(--c-text); }
+.client-app .c-tile-ico svg { width: 20px; height: 20px; fill: none; stroke: var(--c-muted); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.client-app .c-tile b { font-size: 30px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; margin: auto 0 6px; padding-top: 16px; }
+.client-app .c-tile > span:last-child { font-size: 15.5px; color: var(--c-muted); }
+
+/* следующий урок */
+.client-app .c-next {
+  display: flex; align-items: flex-start; gap: 14px; width: 100%; padding: 4px 0 18px; text-align: left; border-radius: 0;
+  background: none; color: inherit; box-shadow: none; border-bottom: 1px solid var(--c-line); font-weight: inherit;
+}
+.client-app .c-next:hover { background: none; }
+.client-app .c-next:hover b { color: var(--c-accent); }
+.client-app .c-next b { display: block; font-size: 21px; line-height: 1.3; font-weight: 500; letter-spacing: -.01em; transition: color .15s; }
+.client-app .c-next small { display: block; margin-top: 4px; font-size: 15.5px; color: var(--c-muted); font-weight: 600; }
+.client-app .c-play { flex: none; width: 30px; height: 30px; margin-top: 4px; border-radius: 50%; background: var(--c-accent); display: grid; place-items: center; }
+.client-app .c-play svg { width: 18px; height: 18px; fill: var(--c-on-accent); }
+
+/* сроки и преподаватель */
+.client-app .c-facts { display: grid; gap: 0; margin-top: 4px; }
+.client-app .c-facts > div { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--c-line); font-size: 15.5px; }
+.client-app .c-facts svg { width: 20px; height: 20px; fill: none; stroke: var(--c-muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.client-app .c-facts span { color: var(--c-muted); }
+.client-app .c-facts b { font-weight: 600; text-align: right; }
+
+/* строки заданий и комментарии */
+.client-app .c-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-bottom: 8px; padding: 14px 16px;
+  background: var(--c-tile); color: var(--c-text); border-radius: 16px; text-align: left; box-shadow: none; font-weight: inherit;
+}
+.client-app .c-row:hover { background: var(--c-tile-h); }
+.client-app .c-row b { display: block; font-size: 16px; font-weight: 600; }
+.client-app .c-row small { display: block; margin-top: 2px; color: var(--c-muted); font-size: 14px; }
+.client-app .c-row .badge { flex: none; }
+.client-app .c-late { color: var(--red); font-style: normal; font-weight: 600; }
+.client-app .c-comment { padding: 14px 16px; margin-bottom: 8px; background: var(--c-tile); border-radius: 16px; }
+.client-app .c-comment p { margin: 8px 0; padding: 10px 12px; background: var(--c-bg); border-radius: 12px; white-space: pre-wrap; }
+.client-app .c-comment small { color: var(--c-muted); font-size: 13.5px; }
+
+/* профиль: список как в настройках телефона */
+.client-app .c-person { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.client-app .c-person .c-avatar { width: 58px; height: 58px; font-size: 19px; }
+.client-app .c-person b { display: block; font-size: 19px; }
+.client-app .c-person small { color: var(--c-muted); font-size: 14.5px; }
+.client-app .c-list { display: grid; background: var(--c-tile); border-radius: 16px; overflow: hidden; margin-bottom: 14px; }
+.client-app .c-list > button {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border-radius: 0; text-align: left;
+  background: none; color: var(--c-text); box-shadow: none; font-size: 16px; font-weight: 500;
+}
+.client-app .c-list > button + button { border-top: 1px solid var(--c-line); }
+.client-app .c-list > button:hover { background: var(--c-tile-h); }
+.client-app .c-list > button:disabled { color: var(--c-muted); background: none; }
+.client-app .c-list i { margin-left: auto; color: var(--c-muted); font-style: normal; font-size: 22px; line-height: 1; }
+.client-app .c-ico { width: 30px; height: 30px; flex: none; border-radius: 9px; display: grid; place-items: center; background: var(--c-accent-soft); color: var(--c-accent); font-size: 15px; font-weight: 700; }
+.client-app .c-danger { color: var(--red) !important; }
+.client-app .c-danger .c-ico { background: var(--red-bg); color: var(--red); }
+.client-app .c-theme { grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px; }
+.client-app .c-theme > button { justify-content: center; border-radius: 12px; padding: 10px; }
+.client-app .c-theme > button + button { border-top: 0; }
+.client-app .c-theme > button[aria-pressed="true"] { background: var(--c-bg); box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
+
+/* сообщения внутри кабинета */
+.client-app #messenger.tab.active { display: flex; flex-direction: column; }
+.client-app #messenger {
+  --msg-panel: var(--c-bg); --msg-border: var(--c-line); --msg-soft: var(--c-tile); --msg-action: var(--c-accent); --msg-active-text: var(--c-on-accent);
+  height: calc(100dvh - 66px - var(--tabbar-h) - env(safe-area-inset-bottom)); margin: 0 -20px; border-top: 1px solid var(--c-line);
+}
+body.client-app[data-section="messenger"] .c-main { padding-bottom: 0; max-width: 980px; }
+.client-app #messenger .chat-shell { flex: 1; min-height: 0; height: 100%; width: 100%; border: 0; border-radius: 0; box-shadow: none; }
+
+/* компьютер: меню наверху, без нижней панели */
+@media (min-width: 900px) {
+  :root body.client-app { --tabbar-h: 0px; }
+  .client-app .c-top { padding-inline: max(24px, calc(50% - 470px)); }
+  .client-app .c-tabbar {
+    position: sticky; top: 66px; inset: auto; display: flex; justify-content: center; gap: 6px; padding: 6px 0 10px; border: 0;
+  }
+  .client-app .c-tabbar button { flex-direction: row; min-height: 0; padding: 9px 16px; font-size: 15px; border-radius: 999px; }
+  .client-app .c-tabbar button.active { background: var(--c-accent-soft); }
+  .client-app .c-tabbar svg { width: 20px; height: 20px; }
+  .client-app .c-dot { position: static; margin-left: 2px; }
+  .client-app .c-main { padding-bottom: 48px; }
+  .client-app #messenger { height: calc(100dvh - 140px); margin: 0; border: 1px solid var(--c-line); border-radius: 16px; overflow: hidden; }
+}
+@media (max-width: 420px) {
+  .client-app .c-course { grid-template-columns: 112px 1fr; gap: 14px; }
+  .client-app .c-course-text b { font-size: 19px; }
+  .client-app .c-h1 { font-size: 28px; }
+}
+@media (max-width: 700px) {
+  .client-app #messenger.chat-list-open .chat-sidebar { display: flex; padding: 12px 6px 0; }
+}
+.client-app .c-cover small { line-height: 1.25; max-height: 2.5em; }
+.client-app .c-speed { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; color: var(--c-muted); font-size: 14px; }
+.client-app .c-speed button { padding: 5px 11px; font-size: 13.5px; background: var(--c-tile); color: var(--c-text); box-shadow: none; }
+.client-app .c-speed button[aria-pressed="true"] { background: var(--c-text); color: var(--c-bg); }
+.client-app .c-tabbar.c-three { grid-template-columns: repeat(3, 1fr); }
+.client-app .c-label { display: block; color: var(--c-muted); font-size: 14px; margin-bottom: 6px; }
+.client-app .c-select { width: 100%; padding: 12px 14px; border-radius: 14px; border: 0; background: var(--c-tile); color: var(--c-text); font: 600 16px var(--c-font); margin-bottom: 6px; }
+.client-app #familyContent article h3 { font-size: 17px; margin-bottom: 4px; }
+.client-app #familyContent details summary { cursor: pointer; color: var(--c-accent); font-weight: 600; margin-top: 8px; }
+.client-app #familyContent ul { margin: 6px 0 0 18px; }
+.client-app .c-cover small { display: block; -webkit-line-clamp: unset; white-space: nowrap; text-overflow: ellipsis; max-height: none; }
+.client-app .c-actions { display: flex; align-items: center; gap: 8px; }
+.client-app .bell-btn { background: var(--c-tile); color: var(--c-text); }
+.client-app .bell-panel { background: var(--c-bg); border-color: var(--c-line); }
+.client-app .bell-head { background: var(--c-bg); }
+@media (max-width: 520px) { .client-app .bell-panel { position: fixed; top: 70px; right: 12px; left: 12px; width: auto; } }
+.client-app .c-top { flex-wrap: nowrap; }
+.client-app .c-brand { flex: 1 1 auto; }
+.client-app .c-brand > span:last-child { min-width: 0; }
+.client-app .c-brand b, .client-app .c-brand small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.client-app .c-actions { flex: none; }

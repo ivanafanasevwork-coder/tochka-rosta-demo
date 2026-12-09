@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Администрирование — «Точка Роста»</title>
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/manage.css">
+  <link rel="stylesheet" href="/static/glass.css">
+  <link rel="stylesheet" href="/static/appearance.css">
+  <script defer src="/static/appearance.js"></script>
+  <link rel="stylesheet" href="/static/studio-chat.css">
+  <link rel="stylesheet" href="/static/staff-hub.css">
+  <link rel="stylesheet" href="/static/messenger.css">
+  <link rel="stylesheet" href="/static/crm-classic.css">
+</head>
+<body class="crm-page">
+  <svg class="crm-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+    <symbol id="crm-i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 6-3 7-3 9h18c0-2-3-3-3-9ZM10 20a2 2 0 0 0 4 0"/></symbol><symbol id="crm-i-alert" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3Zm0 6v5m0 3h.01"/></symbol><symbol id="crm-i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="crm-i-clients" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></symbol>
+    <symbol id="crm-i-finance" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18m-14 5h4"/></symbol>
+    <symbol id="crm-i-courses" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14"/></symbol>
+    <symbol id="crm-i-enroll" viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5-10-5Zm4 2v5q6 5 12 0v-5m4-2v7"/></symbol>
+    <symbol id="crm-i-groups" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/></symbol>
+    <symbol id="crm-i-users" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M5.5 16a3.5 3.5 0 0 1 7 0m3-6h3m-3 4h3"/></symbol>
+    <symbol id="crm-i-audit" viewBox="0 0 24 24"><path d="M4 11a8.5 8.5 0 1 1 2.5 7M4 5v6h6m2-4v5l3 2"/></symbol>
+    <symbol id="crm-i-tour" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5L16 8Z"/></symbol>
+    <symbol id="crm-i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.25c-1.5.9-2 1.25-2 3m0 2.5v.1"/></symbol>
+    <symbol id="crm-i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="crm-i-logout" viewBox="0 0 24 24"><path d="M10 4H5v16h5m-1-8h12m-5-5 5 5-5 5"/></symbol>
+    <symbol id="crm-i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="crm-i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v5m10-5v5M3 11h18"/></symbol>
+    <symbol id="crm-i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="crm-i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
+    <symbol id="crm-i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="crm-i-moon" viewBox="0 0 24 24"><path d="M20 14A8.5 8.5 0 0 1 10 4a8.5 8.5 0 1 0 10 10Z"/></symbol>
+  </defs></svg>
+  <div class="crm-frame">
+    <aside class="crm-sidebar">
+      <div class="crm-brand"><img src="/static/logo.png" alt="Учебный центр «Точка Роста»"><span>CRM</span></div>
+      <nav class="space-switch" data-active="crm" aria-label="CRM или мессенджер">
+        <span class="space-thumb" aria-hidden="true"></span>
+        <a href="../manage/" data-cabinet data-space="crm" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span data-cabinet-label>CRM</span></a>
+        <a href="../messenger/" data-messenger-link data-space="chat"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11a8 8 0 0 1-8 8H8l-5 3 1-6A8 8 0 1 1 21 11Z"/></svg><span>Мессенджер</span><span class="hub-count" data-unread-count hidden></span></a>
+      </nav>
+      <nav class="crm-nav" aria-label="Разделы CRM">
+        <div class="nav-group"><span class="nav-caption">Рабочее пространство</span>
+          <button type="button" data-tab="overview" class="active" aria-current="page"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-overview"/></svg>Сводка</button>
+          <button type="button" data-tab="clients"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-clients"/></svg>Клиенты</button>
+          <button type="button" data-tab="finance"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-finance"/></svg>Оплаты</button>
+        </div>
+        <div class="nav-group"><span class="nav-caption">Обучение</span>
+          <button type="button" data-tab="courses"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-courses"/></svg>Курсы</button>
+          <button type="button" data-tab="groups"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-groups"/></svg>Группы</button>
+          <button type="button" data-tab="enroll"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-enroll"/></svg>Зачисление</button>
+          <button type="button" data-tab="control"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-alert"/></svg>Контроль обучения</button>
+        </div>
+        <div class="nav-group"><span class="nav-caption">Управление</span>
+          <button type="button" data-tab="staff"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-users"/></svg>Сотрудники</button>
+          <button type="button" data-tab="users"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-users"/></svg>Пользователи</button>
+          <button type="button" data-tab="notify"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-bell"/></svg>Уведомления</button>
+          <button type="button" data-tab="audit"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-audit"/></svg>Журнал действий</button>
+        </div>
+      </nav>
+      <div class="crm-support">
+        <button type="button" data-open-appearance aria-haspopup="dialog" aria-controls="appearanceDialog" title="Настройки внешнего вида" aria-label="Настройки внешнего вида"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 6h7m4 0h7M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="12" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg><span>Настройки</span></button>
+        <button type="button" id="startCrmTour" data-tour-launcher title="Обучение со стрелками" disabled><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-tour"/></svg><span>Обучение со стрелками</span></button>
+        <button type="button" data-guide="manage" title="Помощь и обучение" aria-label="Помощь и обучение" aria-haspopup="dialog" aria-controls="platformGuide"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-help"/></svg><span>Помощь и обучение</span></button>
+      </div>
+    </aside>
+    <div class="crm-workspace">
+      <header class="crm-topbar">
+        <form class="crm-search" id="crmSearch" role="search">
+          <svg class="crm-icon" aria-hidden="true"><use href="#crm-i-search"/></svg><input type="search" name="q" autocomplete="off" aria-label="Поиск клиентов" placeholder="Найти клиента по имени или телефону">
+          <div class="crm-matches" id="crmMatches" hidden></div>
+        </form>
+        <div class="crm-account">
+          <span class="msg-clock"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-clock"/></svg><time data-msg-clock></time> МСК</span>
+          <div class="appearance-tools"><div class="theme-picker" role="group" aria-label="Тема оформления">
+            <button type="button" data-theme-choice="light" title="Светлая тема" aria-label="Светлая тема"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-sun"/></svg></button>
+            <button type="button" data-theme-choice="dark" title="Тёмная тема" aria-label="Тёмная тема"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-moon"/></svg></button>
+          </div>
+            <button class="material-switch" type="button" role="switch" aria-checked="false" data-glass-toggle title="Стеклянное оформление"><span class="material-track" aria-hidden="true"></span>Стекло</button>
+          </div>
+          <span class="hub-bell-slot" aria-hidden="true"></span>
+          <a href="../profile/" class="crm-identity hub-person" title="Мой профиль"><span id="crmAvatar" aria-hidden="true"></span><div><strong id="userName"></strong><span id="crmRole"></span></div></a>
+          <button type="button" class="crm-logout" id="logout" title="Выйти" aria-label="Выйти"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-logout"/></svg></button>
+        </div>
+      </header>
+      <main>
+        <section hidden id="staffHome"><h2>Кабинет сотрудника</h2><p class="card">Для вашей роли доступны <a href="../messenger/">переписка с коллегами</a> и <a href="../profile/">личный профиль</a>.</p></section>
+        <section class="tab active" id="overview" aria-labelledby="overviewTitle">
+          <div class="crm-hero">
+            <div class="crm-hero-art" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div class="crm-hero-copy">
+              <div class="crm-date"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-calendar"/></svg><time id="crmDate"></time></div>
+              <h1 id="overviewTitle">Сводка центра</h1>
+              <p>Клиенты, обучение и оплаты в одном окне.</p>
+            </div>
+            <button type="button" class="crm-add" id="crmAddClient"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-plus"/></svg>Добавить клиента</button>
+          </div>
+          <div id="crmMetrics" class="crm-metrics" aria-label="Показатели центра"></div>
+          <div class="crm-panels">
+            <section class="crm-panel"><div class="crm-panel-head"><h2>Статусы клиентов</h2><button type="button" data-open-tab="clients" aria-label="Перейти к клиентам"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-arrow"/></svg></button></div><div id="crmStages"></div></section>
+            <section class="crm-panel"><div class="crm-panel-head"><h2>Просроченные платежи</h2><button type="button" data-open-tab="finance" aria-label="Перейти к оплатам"><svg class="crm-icon" aria-hidden="true"><use href="#crm-i-arrow"/></svg></button></div><div id="crmDue"></div></section>
+          </div>
+        </section>
+    <!-- Курсы и конструктор -->
+    <section class="tab" id="courses">
+      <div id="courseList">
+        <div class="row crm-toolbar"><h2>Курсы</h2><button type="button" id="newCourse">+ Создать курс</button></div>
+        <div id="coursesBox"></div>
+      </div>
+      <div id="builder" hidden></div>
+    </section>
+
+    <!-- CRM: клиенты -->
+    <section class="tab" id="clients">
+      <div id="clientList">
+        <div class="row crm-toolbar">
+          <h2>Клиенты</h2>
+          <div><button class="secondary small" id="exportClients">Выгрузить обе группы в CSV</button>
+            <button class="small" id="toggleNewClient">+ Новый клиент</button></div>
+        </div>
+        <div class="client-segments" role="group" aria-label="Возрастная группа клиентов">
+          <button type="button" data-segment="adult" aria-pressed="true">Взрослые</button>
+          <button type="button" data-segment="child" aria-pressed="false">Дети</button>
+        </div>
+        <form class="card form-grid" id="newClientForm" hidden>
+          <label>Фамилия <input name="last_name" required></label>
+          <label>Имя <input name="first_name" required></label>
+          <label>Отчество <input name="middle_name"></label>
+          <label>Дата рождения <input type="date" name="birth_date"><span class="hint-inline">Если указана, определяет вкладку клиента.</span></label>
+          <label>Телефон <input name="phone" placeholder="+7 …"></label>
+          <label>E-mail <input name="email" type="email"></label>
+          <label>Откуда пришёл <select name="source"></select></label>
+          <label class="wide">Комментарий <textarea name="notes" placeholder="Какой курс интересует, когда удобно связаться"></textarea></label>
+          <label class="wide check"><input type="checkbox" name="consent_pd"> Согласие на обработку персональных данных получено</label>
+          <div class="wide"><button type="submit">Добавить клиента</button></div>
+        </form>
+        <form class="filters" id="clientFilters">
+          <input name="q" placeholder="Поиск: ФИО, телефон, e-mail, организация">
+          <select name="status"></select>
+          <label><input type="checkbox" name="debt"> Только должники</label>
+          <button type="submit" class="secondary">Найти</button>
+        </form>
+        <div id="clientsBox"></div>
+        <h2>Организации-плательщики</h2>
+        <form class="card form-grid" id="orgForm">
+          <label>Название <input name="name" required placeholder="ООО «Ромашка»"></label>
+          <label>ИНН <input name="inn" placeholder="10 или 12 цифр"></label>
+          <label>КПП <input name="kpp"></label>
+          <label>Контактное лицо <input name="contact_name"></label>
+          <label>Телефон <input name="phone"></label>
+          <label>E-mail <input name="email" type="email"></label>
+          <div class="wide"><button type="submit" class="small">Добавить организацию</button></div>
+        </form>
+        <div id="orgBox"></div>
+      </div>
+      <div id="clientCard" hidden></div>
+    </section>
+
+    <!-- CRM: оплаты -->
+    <section class="tab" id="finance">
+      <h2>Оплаты и задолженность</h2>
+      <div class="grid3" id="finStats"></div>
+      <div class="funnel" id="funnel"></div>
+      <h2>Должники</h2>
+      <div id="debtorsBox"></div>
+      <h2>Продажи по курсам</h2>
+      <div id="salesBox"></div>
+      <h2>Журнал платежей</h2>
+      <form class="filters" id="payFilters">
+        <label>с&nbsp;<input name="from" type="date"></label>
+        <label>по&nbsp;<input name="to" type="date"></label>
+        <select name="kind"><option value="">Оплаты и возвраты</option><option value="payment">Только оплаты</option><option value="refund">Только возвраты</option></select>
+        <button type="submit" class="secondary">Показать</button>
+        <button type="button" class="secondary" id="exportPayments">CSV</button>
+      </form>
+      <div id="paymentsBox"></div>
+      <h2>Промокоды</h2>
+      <form class="card form-grid" id="promoForm">
+        <label>Промокод <input name="code" required placeholder="ОСЕНЬ15"></label>
+        <label>Скидка, % <input name="percent" type="number" min="1" max="100"></label>
+        <label>или скидка, ₽ <input name="amount" type="number" min="1"></label>
+        <label>Действует до <input name="valid_until" type="date"></label>
+        <label>Сколько раз можно применить <input name="max_uses" type="number" min="1" placeholder="без ограничения"></label>
+        <div class="wide"><button type="submit" class="small">Создать промокод</button></div>
+      </form>
+      <div id="promoBox"></div>
+    </section>
+
+    <!-- Зачисление -->
+    <section class="tab" id="enroll">
+      <h2>Зачислить ученика</h2>
+      <form class="card form-grid" id="enrollForm">
+        <label>Ученик <select name="student" required class="sel-student"></select></label>
+        <label>Курс <select name="course" required class="sel-course"></select></label>
+        <label>Преподаватель <select name="teacher" class="sel-teacher"></select></label>
+        <label>Группа <select name="group" class="sel-group"></select></label>
+        <label>Срок доступа, дней <input name="days" type="number" min="0" value="90"></label>
+        <div class="wide"><button type="submit">Зачислить и открыть доступ</button></div>
+      </form>
+      <h2>Зачисления</h2>
+      <div id="enrollBox"></div>
+    </section>
+
+    <section class="tab" id="staff" aria-labelledby="staffTitle">
+      <div class="row crm-toolbar"><h2 id="staffTitle">Сотрудники</h2>
+        <button type="button" class="crm-add" id="newEmployee">+ Добавить сотрудника</button></div>
+      <div id="employeeList"></div>
+      <details class="card staff-role-catalog" id="staffRoleCatalog">
+        <summary>Роли доступа</summary>
+        <button type="button" class="secondary small" id="newStaffRole">+ Создать роль</button>
+        <div id="staffRoleList"></div>
+      </details>
+    </section>
+
+    <!-- Пользователи -->
+    <section class="tab" id="users">
+      <h2>Новый пользователь</h2>
+      <form class="card form-grid" id="userForm">
+        <label>Имя <input name="first_name" required></label>
+        <label>Фамилия <input name="last_name"></label>
+        <label>Логин <input name="username" required autocomplete="off"></label>
+        <label>Пароль (не короче 8 символов) <input name="password" required autocomplete="new-password"></label>
+        <label>Роль
+          <select name="role">
+            <option value="student">Ученик</option>
+            <option value="parent">Родитель</option>
+            <option value="teacher">Преподаватель</option>
+            <option value="admin">Администратор</option>
+          </select>
+        </label>
+        <label>Телефон <input name="phone"></label>
+        <div class="wide"><button type="submit">Создать</button></div>
+      </form>
+      <h2>Все пользователи</h2>
+      <div id="usersBox"></div>
+    </section>
+
+    <!-- Группы -->
+    <section class="tab" id="groups">
+      <h2>Новая группа</h2>
+      <form class="card form-grid" id="groupForm">
+        <label>Название <input name="name" required placeholder="СВ-2"></label>
+        <label>Преподаватель группы <select name="teacher" class="sel-teacher"></select></label>
+        <div class="wide"><button type="submit">Создать группу</button></div>
+      </form>
+      <h2>Группы</h2>
+      <div id="groupsBox"></div>
+    </section>
+
+    <section class="tab" id="control">
+      <div class="control-head"><div><h2>Контроль обучения</h2><p class="meta">Ученики, которым нужно внимание: не приступили, давно не заходили, отстают, не сдали тест, просрочили задание, ждут проверки, заканчивается доступ.</p></div><div id="controlActions"></div></div>
+      <div id="controlBox"></div>
+      <details class="card control-settings"><summary><b>Условия и сроки</b> <span class="meta">когда считать ученика отстающим и кому напоминать</span></summary><form id="controlSettings"></form></details>
+    </section>
+
+    <section class="tab" id="notify">
+      <h2>Уведомления</h2>
+      <h3 class="control-sub">Шаблоны по событиям</h3>
+      <div id="notifyTemplates"></div>
+      <div class="control-head"><h3 class="control-sub">Журнал отправки</h3>
+        <div class="filters"><select id="notifyStatus" aria-label="Статус"><option value="">Все статусы</option><option value="sent">Отправлено</option><option value="failed">Ошибка</option><option value="skipped">Не отправлено</option></select>
+        <select id="notifyChannel" aria-label="Канал"><option value="">Все каналы</option><option value="site">В кабинете</option><option value="email">Почта</option><option value="sms">SMS</option></select></div></div>
+      <div id="notifyLog"></div>
+    </section>
+
+    <section class="tab" id="audit">
+      <h2>Журнал действий сотрудников</h2>
+      <div id="auditBox"></div>
+    </section>
+
+  </main>
+      <main id="messenger" class="staff-messenger msg-embed" aria-label="Переписка сотрудников" hidden></main>
+    </div>
+  </div>
+
+  <dialog id="employeeEditor" class="staff-dialog" aria-labelledby="employeeTitle">
+    <form id="employeeForm">
+      <div class="staff-dialog-head"><h2 id="employeeTitle">Новый сотрудник</h2>
+        <button type="button" class="secondary small" data-close-staff>Закрыть</button></div>
+      <div class="staff-fields">
+        <label>Имя<input name="first_name" required maxlength="150"></label>
+        <label>Фамилия<input name="last_name" maxlength="150"></label>
+        <label>Логин<input name="username" required maxlength="150" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <label><span id="employeePasswordLabel">Пароль</span><input type="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="От 8 символов"></label>
+        <label>Должность<input name="job_title" maxlength="120" placeholder="Например, старший методист"></label>
+        <div class="staff-role-picker"><label>Роль доступа<select name="staff_role_id"></select></label>
+          <button type="button" class="secondary small" id="createRoleForEmployee">+ Создать роль</button></div>
+      </div>
+      <fieldset class="staff-perms" id="employeeAccess"><legend>Доступ к разделам</legend><div id="employeeGrants"></div></fieldset>
+      <label class="check staff-active"><input type="checkbox" name="is_active" checked> Разрешить вход в CRM</label>
+      <p class="error" role="alert" id="employeeError"></p>
+      <div class="staff-footer"><button type="submit">Сохранить</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="staffRoleEditor" class="staff-dialog" aria-labelledby="staffRoleTitle">
+    <form id="staffRoleForm">
+      <div class="staff-dialog-head"><h2 id="staffRoleTitle">Новая роль</h2>
+        <button type="button" class="secondary small" data-close-role>Закрыть</button></div>
+      <div class="staff-fields"><label>Название роли<input name="role_name" required maxlength="120" placeholder="Например, методист"></label></div>
+      <fieldset class="staff-perms"><legend>Права роли</legend><div id="staffRoleGrants"></div></fieldset>
+      <p class="meta" id="staffRoleImpact" hidden></p>
+      <p class="error" role="alert" id="staffRoleError"></p>
+      <div class="staff-footer"><button type="submit">Сохранить роль</button></div>
+    </form>
+  </dialog>
+
+  <script src="/static/api.js"></script>
+  <script src="/static/tour.js"></script>
+  <script src="/static/crm-tour.js"></script>
+  <script src="/static/guide.js"></script>
+  <script src="/static/crm.js"></script>
+  <script src="/static/workspace.js"></script>
+  <script src="/static/employees.js"></script>
+  <script src="/static/course-studio.js"></script>
+  <script src="/static/staff-hub.js"></script>
+  <script src="/static/chat-tools.js"></script><script src="/static/staff-chat.js"></script>
+  <script src="/static/control.js"></script>
+  <script src="/static/manage.js"></script>
+<script src="/static/space-switch.js"></script>
+</body>
+</html>
