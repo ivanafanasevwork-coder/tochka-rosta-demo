@@ -1,0 +1,38 @@
+from django.urls import path
+
+from . import chat, chat_media, course_plans, views as v
+
+urlpatterns = [
+    path('crm/course-options', course_plans.plan_options),
+    path('crm/course-plans', course_plans.create_plan),
+    path('crm/course-plans/<int:pk>', course_plans.course_plan),
+    path('crm/events/<int:pk>/pin', v.pin_event),
+    path('chat/notifications', chat.notifications),
+    path('chat/profile', chat_media.profile),
+    path('chat/avatars/<int:pk>', chat_media.avatar),
+    path('chat/files/<int:pk>', chat_media.attachment),
+    path('chat/directory', chat.directory),
+    path('chat/rooms', chat.rooms),
+    path('chat/rooms/<int:pk>/members', chat.add_members),
+    path('chat/rooms/<int:pk>/messages', chat.messages),
+    path('chat/rooms/<int:pk>/read', chat.mark_read),
+    path('chat/messages/<int:pk>', chat.message_action),
+    path('parent/children', v.parent_children),
+    path('parent/children/<int:pk>', v.parent_child),
+    path('crm/clients/<int:pk>/guardians', v.client_guardians),
+    path('crm/clients', v.clients),
+    path('crm/clients/<int:pk>', v.client_detail),
+    path('crm/clients/<int:pk>/account', v.client_account),
+    path('crm/clients/<int:pk>/events', v.client_events),
+    path('crm/organizations', v.organizations),
+    path('crm/promocodes', v.promocodes),
+    path('crm/promocodes/<int:pk>', v.promocode_detail),
+    path('crm/contracts', v.contracts),
+    path('crm/contracts/<int:pk>', v.contract_detail),
+    path('crm/contracts/<int:pk>/payments', v.contract_payments),
+    path('crm/contracts/<int:pk>/enroll', v.contract_enroll),
+    path('crm/payments', v.payments),
+    path('crm/summary', v.summary),
+    path('crm/export', v.export),
+    path('student/payments', v.student_payments),
+]

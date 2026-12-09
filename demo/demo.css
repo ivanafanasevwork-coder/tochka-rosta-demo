@@ -1,0 +1,26 @@
+/* Demo-specific controls share the application's palette. */
+.demo-bar {
+  background: var(--green-bg); color: var(--green-d);
+  font: 13px/1.5 Inter, system-ui, sans-serif; padding: 7px 16px;
+  text-align: center; border-bottom: 1px solid var(--line);
+}
+.demo-bar button {
+  margin-left: 8px; padding: 3px 10px; border: 1px solid var(--edge);
+  background: transparent; color: inherit; font: inherit;
+}
+.demo-bar button:hover { background: var(--surface); }
+.login-page:has(.demo-bar) {
+  padding: 0; align-content: stretch; grid-template-rows: auto 1fr;
+}
+.login-page .demo-bar { width: 100%; }
+.login-page .login-card { align-self: center; margin: 28px 0; max-width: calc(100vw - 32px); }
+.demo-accounts { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 14px; font-size: 13px; }
+.demo-accounts summary { cursor: pointer; font-weight: 600; color: var(--green-d); padding: 4px 0; }
+.demo-accounts p { margin: 8px 0; color: var(--muted); }
+.demo-accounts code { background: var(--inset); padding: 2px 5px; border-radius: 4px; }
+.demo-accounts button {
+  display: block; width: 100%; margin: 4px 0; padding: 8px 10px; text-align: left;
+  background: var(--inset); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+  font: inherit;
+}
+.demo-accounts button:hover { background: var(--green-bg); border-color: var(--green); }

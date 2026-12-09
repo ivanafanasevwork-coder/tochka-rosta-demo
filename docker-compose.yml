@@ -1,0 +1,31 @@
+# Запуск на сервере: cp .env.example .env (заполнить) && docker compose up -d --build
+# HTTPS: перед приложением ставится nginx или Caddy с сертификатом (см. docs/DEPLOY.md)
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 5s
+      retries: 10
+
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MEDIA_ROOT: /app/media
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - media:/app/media
+    ports:
+      - "127.0.0.1:8000:8000"
+
+volumes:
+  pgdata:
+  media:
